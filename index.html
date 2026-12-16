@@ -82,6 +82,8 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .vlist .risk{display:block;opacity:.85;font-size:13.5px;margin-top:1px}
 .vsec{position:relative;z-index:1;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.8;margin-top:16px}
 .vsec + .vlist{margin-top:8px}
+.vtip{position:relative;z-index:1;margin-top:16px;padding:11px 13px;border-radius:14px;background:rgba(255,255,255,.17);font-size:14.5px;line-height:1.35}
+.vtip b{font-weight:700}
 .skel{opacity:.6}
 
 /* timeline */
@@ -598,9 +600,16 @@ function evaluate(s, isNow){
   T("vis").g = c01(s.vis==null? 0 : (10-Math.min(10,s.vis))/7);
   T("cloud").g = c01(cb.ft==null? 0 : (st.alt+500)/Math.max(cb.ft,1));
   T("ltg").g = c01([0,.55,1,1][Math.max(0,T("ltg").l)]);
+  // Is it calmer lower down?
+  let tip = "";
+  if(Math.max(T("wind").l, T("gust").l) >= 2){
+    const lvAt = h => { const w = windAt(s,h), g = Math.max(s.gust10??0, w*1.2), p = w/d.wind, pg = g/d.wind, pt = (s.gust10??0)/d.windTL;
+      return {l: Math.max(p>=1?3:p>=.85?2:0, pg>=1.3?3:pg>=1?2:0, pt>=1.25?3:pt>=1?2:0), w, g}; };
+    for(const h of [250,200,150,100,50]){ if(h>=st.alt) continue; const r = lvAt(h); if(r.l<2){ tip = `<b>Calmer down low.</b> At or below ${h} ft the wind is about ${r0(r.w)} mph with gusts near ${r0(r.g)} mph, inside the ${esc(d.name)}'s limits.`; break; } }
+  }
   const level = Math.max(0, ...tiles.map(t=>t.l), ...notes.map(n=>n.l));
   const reasons = tiles.filter(t=>t.l>0).map(t=>({l:t.l,title:t.title,risk:t.risk})).concat(notes).sort((a,b)=>b.l-a.l);
-  return {tiles:tiles.filter(t=>!HIDE.has(t.id)), level, reasons};
+  return {tiles:tiles.filter(t=>!HIDE.has(t.id)), level, reasons, tip};
 }
 const HIDE = new Set(["sun","air","kp","sats"]);
 
@@ -628,6 +637,7 @@ function render(full){
   else if(ev.level===2){ h += `<div class="vsec">If you fly anyway</div><ul class="vlist">${emg.map(r=>li(r,true)).join("")}</ul>`; if(adv.length) h += `<div class="vsec">Heads up</div><ul class="vlist">${adv.slice(0,4).map(r=>li(r)).join("")}</ul>`; }
   else if(adv.length){ h += `<div class="vsec">Heads up</div><ul class="vlist">${adv.slice(0,5).map(r=>li(r)).join("")}</ul>`; }
   else h += `<ul class="vlist"><li><span class="dot"></span><span>Everything is inside the ${esc(d.name)}'s limits.</span></li></ul>`;
+  if(ev.tip) h += `<div class="vtip">${ev.tip}</div>`;
   $("vbody").innerHTML = h;
 
   $("grid").innerHTML = ev.tiles.map(t=>`<button class="tile" data-l="${t.l}" data-id="${t.id}"><span class="lab"><i></i>${t.label}</span>${t.dir!=null?`<svg class="arr" style="transform:rotate(${Math.round(t.dir)+180}deg)" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M6 10l6-6 6 6"/></svg>`:""}<span class="val num">${t.val}${t.unit?`<small>${t.unit}</small>`:""}</span><span class="sub">${esc(t.sub||"")}</span><span class="g"><b style="width:${Math.round(t.g*100)}%"></b></span></button>`).join("");
