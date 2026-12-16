@@ -279,7 +279,7 @@ const store = {
 const S = {
   loc: store.get("loc", null),
   droneId: store.get("drone", "m4td"),
-  set: Object.assign({alt:400, hold:8, disc:20, ov:{}}, store.get("set", {})),
+  set: Object.assign({alt:300, hold:8, disc:20, ov:{}}, store.get("set", {})),
   saved: store.get("saved", []),
   wx:null, ring:null, nws:null, air:null, kp:null, tle:null, sel:null, loadedAt:null, err:null
 };
@@ -493,7 +493,7 @@ function evaluate(s, isNow){
   const pct = (v,lim)=> lim>0? v/lim : 0;
 
   // Wind
-  const wa = windAt(s, st.alt), gExcess = Math.max(0,(s.gust10??s.w10) - s.w10), ga = wa + gExcess;
+  const wa = windAt(s, st.alt), ga = Math.max(s.gust10??0, wa*1.2);
   { const p = pct(wa,d.wind); const l = p>=1?3 : p>=.85?2 : p>=.7?1 : 0;
     add("wind","Wind", r0(wa),"mph", `${compass(s.dir)} at ${st.alt} ft`, l,
       l===3? `Wind ${r0(wa)} mph is over the ${d.wind} mph rating` : l===2? `Wind ${r0(wa)} mph is close to the ${d.wind} mph rating` : `Wind ${r0(wa)} mph is building toward the ${d.wind} mph rating`,
