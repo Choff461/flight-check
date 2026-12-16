@@ -51,9 +51,9 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .pill svg{flex:none;opacity:.8}
 .pill .txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #locBtn{flex:1 1 0}
-.selwrap{position:relative;flex:1 1 0}
+.selwrap{position:relative;flex:1.5 1 0}
 .selwrap select{
-  appearance:none;-webkit-appearance:none;width:100%;height:44px;border-radius:14px;padding:0 34px 0 40px;
+  appearance:none;-webkit-appearance:none;width:100%;height:44px;border-radius:14px;padding:0 26px 0 38px;
   background:var(--card);border:1px solid var(--line);font-weight:600;font-size:15px;text-overflow:ellipsis;
 }
 .selwrap select option{color:#111;background:#fff}
@@ -64,7 +64,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 
 /* verdict */
 .verdict{
-  position:relative;overflow:hidden;border-radius:26px;padding:20px 20px 18px;color:#fff;
+  touch-action:manipulation;position:relative;overflow:hidden;border-radius:26px;padding:20px 20px 18px;color:#fff;
   background:linear-gradient(140deg,#2a2f3a,#1b1f28);box-shadow:var(--shadow);transition:background .35s;
 }
 .verdict::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 100% 0%,rgba(255,255,255,.22),transparent 55%);pointer-events:none}
@@ -89,39 +89,43 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .tlhead{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--mute);margin-bottom:9px}
 .tlhead b{color:var(--text);font-weight:650}
 .nowchip{font-size:12.5px;font-weight:650;color:var(--blue);padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--blue) 16%,transparent)}
-.bars{display:flex;gap:2px;height:34px;touch-action:pan-y}
-.bars button{flex:1 1 0;border-radius:4px;background:var(--card2);opacity:.9;position:relative;min-width:0}
+.bars{display:flex;gap:2px;height:46px;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none;padding:4px 0}
+.bars button{flex:1 1 0;border-radius:5px;background:var(--card2);opacity:.85;position:relative;min-width:0;pointer-events:none;transition:transform .14s ease,opacity .14s}
 .bars button:first-child{border-radius:9px 4px 4px 9px}.bars button:last-child{border-radius:4px 9px 9px 4px}
 .bars button[data-l="0"]{background:var(--ok)}.bars button[data-l="1"]{background:color-mix(in srgb,var(--ok) 62%,var(--adv))}
 .bars button[data-l="2"]{background:var(--emg)}.bars button[data-l="3"]{background:var(--stop)}
-.bars button.sel{opacity:1;outline:2.5px solid var(--text);outline-offset:1px;z-index:1}
+.bars button.sel{opacity:1;transform:scaleY(1.22);box-shadow:0 0 0 2.5px var(--text);z-index:1}
+.bars.drag button:not(.sel){opacity:.6}
 .ticks{display:flex;gap:2px;margin-top:6px;font-size:11px;color:var(--faint)}
 .ticks span{flex:1 1 0;min-width:0;white-space:nowrap;overflow:visible}
 
 /* tiles */
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-@media (min-width:620px){.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}}
-@media (min-width:960px){.grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:620px){.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}}
 .tile{
-  position:relative;text-align:left;display:flex;flex-direction:column;min-height:106px;padding:11px 12px 10px;border-radius:18px;
+  position:relative;text-align:left;display:flex;flex-direction:column;min-height:112px;padding:13px 15px 13px;border-radius:20px;
   background:var(--card);border:1px solid var(--line);overflow:hidden;transition:transform .12s;
 }
 .tile:active{transform:scale(.97)}
-.tile .lab{font-size:11.5px;font-weight:650;color:var(--mute);letter-spacing:.02em;display:flex;align-items:center;gap:6px}
+.tile .lab{font-size:12.5px;font-weight:650;color:var(--mute);letter-spacing:.02em;display:flex;align-items:center;gap:6px}
 .tile .lab i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok)}
-.tile .val{margin-top:auto;font-size:25px;font-weight:700;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}
-.tile .val small{font-size:13px;font-weight:600;color:var(--mute);margin-left:3px;letter-spacing:0}
-.tile .sub{font-size:11.5px;color:var(--mute);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .val{margin-top:auto;font-size:31px;font-weight:700;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}
+.tile .val small{font-size:15px;font-weight:600;color:var(--mute);margin-left:3px;letter-spacing:0}
+.tile .sub{font-size:12.5px;color:var(--mute);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile[data-l="1"] .lab i{background:var(--adv)}
 .tile[data-l="2"]{background:color-mix(in srgb,var(--emg) 16%,var(--card));border-color:color-mix(in srgb,var(--emg) 45%,transparent)}
 .tile[data-l="2"] .lab i{background:var(--emg)}
 .tile[data-l="3"]{background:color-mix(in srgb,var(--stop) 18%,var(--card));border-color:color-mix(in srgb,var(--stop) 50%,transparent)}
 .tile[data-l="3"] .lab i{background:var(--stop)}
 .tile[data-l="-1"] .lab i{background:var(--faint)}
-@media (max-width:360px){.tile .val{font-size:22px}}
+.tile .g{height:4px;border-radius:2px;background:var(--card2);margin-top:10px;overflow:hidden}
+.tile .g b{display:block;height:100%;border-radius:2px;background:var(--ok);transition:width .25s ease}
+.tile[data-l="1"] .g b{background:var(--adv)}.tile[data-l="2"] .g b{background:var(--emg)}.tile[data-l="3"] .g b{background:var(--stop)}
+.tile .arr{position:absolute;top:12px;right:13px;opacity:.7;transition:transform .3s ease}
+@media (max-width:360px){.tile .val{font-size:26px}}
 
 .foot{font-size:12px;color:var(--faint);text-align:center;line-height:1.5;padding:4px 8px 0}
-.foot a{color:inherit}
+.foot a{color:var(--mute)}
 
 /* sheets */
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .22s;z-index:20}
@@ -584,10 +588,21 @@ function evaluate(s, isNow){
   if(isNow && S.nws){ for(const a of S.nws.alerts){ if(/Tornado Warning/i.test(a.event)) notes.push({l:3, title:"Tornado Warning in effect", risk:""}); else if(/Warning/i.test(a.event) && !/Severe Thunderstorm/i.test(a.event)) notes.push({l:1, title:`${a.event} in effect`, risk:""}); } }
   if(d.id==="elios3") notes.push({l:1, title:"The Elios 3 is built for indoor and confined-space flights", risk:"Outdoors it has little wind margin and no GPS hold."});
 
+  const T = id => tiles.find(t=>t.id===id), c01 = v => Math.max(.04, Math.min(1, v||0));
+  T("sun").l = 0; // the pilot knows if it is dark
+  T("wind").g = c01(wa/d.wind); T("wind").dir = s.dir;
+  T("gust").g = c01(Math.max(ga/(d.wind*1.3), (s.gust10||0)/(d.windTL*1.25)));
+  T("temp").g = c01(Math.max(1-(s.temp-d.tmin)/40, 1-(d.tmax-s.temp)/40));
+  T("ice").g = c01(["None","Possible","Likely","Severe","Extreme"].indexOf(T("ice").val)/4);
+  T("precip").g = c01(precipClass(s)/(d.rain+2));
+  T("vis").g = c01(s.vis==null? 0 : (10-Math.min(10,s.vis))/7);
+  T("cloud").g = c01(cb.ft==null? 0 : (st.alt+500)/Math.max(cb.ft,1));
+  T("ltg").g = c01([0,.55,1,1][Math.max(0,T("ltg").l)]);
   const level = Math.max(0, ...tiles.map(t=>t.l), ...notes.map(n=>n.l));
   const reasons = tiles.filter(t=>t.l>0).map(t=>({l:t.l,title:t.title,risk:t.risk})).concat(notes).sort((a,b)=>b.l-a.l);
-  return {tiles, level, reasons};
+  return {tiles:tiles.filter(t=>!HIDE.has(t.id)), level, reasons};
 }
+const HIDE = new Set(["sun","air","kp","sats"]);
 
 /* ---------- Render ---------- */
 const GLYPH = [
@@ -598,7 +613,7 @@ const GLYPH = [
 ];
 let lastEval = null;
 function snap(){ return S.sel==null? S.wx.cur : S.wx.hours[S.sel]; }
-function render(){
+function render(full){
   if(!S.wx) return;
   const d = drone(), tz = S.wx.tz, s = snap(), isNow = S.sel==null, ev = evaluate(s, isNow); lastEval = ev;
   const v = $("verdict"); v.classList.remove("skel"); v.dataset.l = ev.level;
@@ -615,22 +630,26 @@ function render(){
   else h += `<ul class="vlist"><li><span class="dot"></span><span>Everything is inside the ${esc(d.name)}'s limits.</span></li></ul>`;
   $("vbody").innerHTML = h;
 
-  $("grid").innerHTML = ev.tiles.map(t=>`<button class="tile" data-l="${t.l}" data-id="${t.id}"><span class="lab"><i></i>${t.label}</span><span class="val num">${t.val}${t.unit?`<small>${t.unit}</small>`:""}</span><span class="sub">${esc(t.sub||"")}</span></button>`).join("");
+  $("grid").innerHTML = ev.tiles.map(t=>`<button class="tile" data-l="${t.l}" data-id="${t.id}"><span class="lab"><i></i>${t.label}</span>${t.dir!=null?`<svg class="arr" style="transform:rotate(${Math.round(t.dir)+180}deg)" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M6 10l6-6 6 6"/></svg>`:""}<span class="val num">${t.val}${t.unit?`<small>${t.unit}</small>`:""}</span><span class="sub">${esc(t.sub||"")}</span><span class="g"><b style="width:${Math.round(t.g*100)}%"></b></span></button>`).join("");
 
-  // timeline
-  const hrs = S.wx.hours, bars = $("bars"), levels = hrs.map(evalLevel);
-  bars.innerHTML = hrs.map((hh,i)=>`<button data-i="${i}" data-l="${levels[i]}" class="${S.sel===i?"sel":""}" aria-label="${fmtTime(hh.t,tz)}: ${LNAME[levels[i]]}"></button>`).join("");
-  $("ticks").innerHTML = hrs.map((hh,i)=>`<span>${i%3===0? fmtHour(hh.t,tz) : ""}</span>`).join("");
+  const hrs = S.wx.hours, bars = $("bars");
+  if(full!==false){
+    LV = hrs.map(evalLevel);
+    bars.innerHTML = hrs.map((hh,i)=>`<button tabindex="-1" data-l="${LV[i]}"></button>`).join("");
+    $("ticks").innerHTML = hrs.map((hh,i)=>`<span>${i%3===0? fmtHour(hh.t,tz) : ""}</span>`).join("");
+  }
+  [...bars.children].forEach((b,i)=>b.classList.toggle("sel", S.sel===i));
   $("nowBtn").hidden = isNow;
-  const firstBad = levels.findIndex(l=>l>=2), firstGood = levels.findIndex(l=>l<2);
-  let hint = "<b>Next 24 hours</b>";
+  const firstBad = LV.findIndex(l=>l>=2), firstGood = LV.findIndex(l=>l<2);
+  let hint = "<b>Next 24 hours</b> · drag to look ahead";
   if(isNow){ if(ev.level<2 && firstBad>=0) hint = `<b>Good until about ${fmtTime(hrs[firstBad].t,tz,{minute:undefined})}</b>`; else if(ev.level>=2 && firstGood>=0) hint = `<b>Clears about ${fmtTime(hrs[firstGood].t,tz,{minute:undefined})}</b>`; else if(ev.level<2) hint = "<b>Good for the next 24 hours</b>"; }
   else hint = `<b>${fmtDay(s.t,tz)} ${fmtTime(s.t,tz)}</b> · forecast`;
   $("tlLabel").innerHTML = hint;
 
   $("locName").textContent = S.loc.name || `${S.loc.lat.toFixed(3)}, ${S.loc.lon.toFixed(3)}`;
-  $("foot").innerHTML = `Updated ${fmtTime(S.loadedAt)} · Weather: Open-Meteo, National Weather Service · Airspace: FAA · Space weather: NOAA<br>A planning aid. The pilot in command makes the final call.`;
+  $("foot").innerHTML = `Updated ${fmtTime(S.loadedAt)} · <a href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">Flight restrictions</a> · <a href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">NOTAMs</a><br>Weather: Open-Meteo, National Weather Service · Airspace: FAA<br>A planning aid. The pilot in command makes the final call.`;
 }
+let LV = [];
 function evalLevel(hh){ return evaluate(hh, false).level; }
 
 /* ---------- Sheets ---------- */
@@ -648,7 +667,13 @@ $("grid").addEventListener("click", e=>{
   t.detail.forEach(x=>lines.push(`<li class="m">${/<a /.test(x)? x : esc(x)}</li>`));
   $("tsList").innerHTML = lines.join(""); openSheet("tileSheet");
 });
-$("bars").addEventListener("click", e=>{ const b = e.target.closest("button"); if(!b) return; const i = +b.dataset.i; S.sel = (S.sel===i)? null : i; render(); });
+{ const bars = $("bars"); let drag = false;
+  const pickAt = e => { const r = bars.getBoundingClientRect(), n = bars.children.length; if(!n) return; const i = Math.max(0, Math.min(n-1, Math.floor((e.clientX-r.left)/r.width*n))); if(i!==S.sel){ S.sel = i; render(false); } };
+  bars.addEventListener("pointerdown", e=>{ drag = true; bars.classList.add("drag"); try{ bars.setPointerCapture(e.pointerId); }catch(_){} pickAt(e); e.preventDefault(); });
+  bars.addEventListener("pointermove", e=>{ if(drag) pickAt(e); });
+  const end = ()=>{ drag = false; bars.classList.remove("drag"); };
+  bars.addEventListener("pointerup", end); bars.addEventListener("pointercancel", end);
+}
 $("nowBtn").addEventListener("click", ()=>{ S.sel = null; render(); });
 
 /* drone select */
