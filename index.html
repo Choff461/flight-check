@@ -866,9 +866,9 @@ $("tabs").addEventListener("click", e=>{ const b = e.target.closest("button"); i
 
 /* ---------- L3 setup (Zenmuse L3 on M400). Rates, returns, heights and photo sizes are DJI's published figures. ---------- */
 const L3_JOBS = [
-  {id:"struct",  name:"Pipe racks & structures", route:"Area Route", coll:"Oblique", scan:"Star-Shaped", ret:16, mph:11, side:50, fwd:80},
+  {id:"struct",  name:"Pipe racks & structures", route:"Area Route", coll:"Oblique", scan:"Star-Shaped", ret:16, mph:11, side:80, fwd:70, margin:33},
   {id:"terrain", name:"Terrain & stockpiles",    route:"Area Route", coll:"Ortho",   scan:"Linear",         ret:8,  mph:22, side:30, fwd:70},
-  {id:"tank",    name:"Tanks & vessels",         route:"Area Route", coll:"Oblique", scan:"Star-Shaped",    ret:8,  mph:11, side:50, fwd:80},
+  {id:"tank",    name:"Tanks & vessels",         route:"Area Route", coll:"Oblique", scan:"Star-Shaped",    ret:8,  mph:11, side:80, fwd:70, margin:33},
   {id:"line",    name:"Power lines & corridors", route:"Power Line Follow", coll:null, scan:"Non-repetitive", ret:16, mph:22, side:null, fwd:null}
 ];
 const L3_H = (()=>{ const a=[]; for(let h=40;h<=400;h+=10) a.push(h); for(let h=450;h<=1000;h+=50) a.push(h); for(let h=1100;h<=1600;h+=100) a.push(h); return a; })();
@@ -889,7 +889,8 @@ const L3_WHAT = {
   "Efficiency mode":"A shortcut that skips some calibration moves to finish the flight faster.",
   "Speed":"How fast the drone flies along each pass.",
   "Side overlap (LiDAR)":"How much each pass overlaps the pass beside it.",
-  "Forward overlap (Visible)":"How much each photo overlaps the next one."
+  "Forward overlap (Visible)":"How much each photo overlaps the next one.",
+  "Margin":"How far past the edge of your box the flight lines reach."
 };
 const L3_RET = {4:"Quad (4)", 8:"Octa (8)", 16:"Hexadeca (16)"};
 const L3_SCAN = {
@@ -942,8 +943,9 @@ function l3Plan(jobId, h, pri){
   }
   R("Route settings","Speed", `${j.mph} mph`, "Slower puts more points on the subject. DJI tested accuracy at 34 mph, so there's room to speed up on big areas.");
   if(j.side!=null){
-    R("Advanced","Side overlap (LiDAR)", `${j.side}%`, j.side>=50? "DJI's own tests use 20%. 50% covers everything twice, so there are fewer holes behind steel." : "DJI's own tests use 20%. A little extra fills in the sides of piles and berms.");
+    R("Advanced","Side overlap (LiDAR)", `${j.side}%`, j.side>=50? "DJI's own tests use 20%. 80% puts the passes close together, so even a small site gets several passes and every side of the steel is seen from more than one angle." : "DJI's own tests use 20%. A little extra fills in the sides of piles and berms.");
     R("Advanced","Forward overlap (Visible)", `${j.fwd}%`, "Photo overlap, used to color the points and build the photo map.");
+    if(j.margin) R("Advanced","Margin", `${j.margin} ft`, "Adds passes just outside your box that look back in, so the outside edges of the tanks and steel get scanned too.");
   }
 
   // Numbers. Swath: 80 degree scan. Density fitted to Pilot 2's own readout (0.69 x pulses / area swept), single pass.
