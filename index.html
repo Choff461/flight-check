@@ -880,6 +880,7 @@ const L3_WHAT = {
   "Photo resolution":"The size of the photos the L3 takes while it scans.",
   "RGB coloring":"Paints every lidar point with its real color from the photos.",
   "Collection":"Whether the sensor looks straight down or at an angle.",
+  "Grid route":"Flies the box twice, once in each direction, like a tic-tac-toe grid. The camera stays straight down the whole time.",
   "Altitude mode":"What the drone measures its height from.",
   "Route altitude":"How high the drone flies the route, measured from where it took off.",
   "Follow altitude":"How high the drone stays above whatever is under it.",
@@ -943,6 +944,7 @@ function l3Plan(jobId, h, pri){
   R("Payload settings","Photo resolution", mp100? "12K" : "6K", "DJI recommends 12K above 492 ft to keep the photos sharp. Below that, 6K is plenty and saves card space.");
   R("Payload settings","RGB coloring", "On", "Colors the point cloud from the photos, so it's far easier to read in Terra.");
   if(j.coll) R("Route settings","Collection", j.coll, j.coll==="Oblique"? "Oblique flies 5 routes in one mission: one straight down, then one tilted toward each side so it sees the walls. The gimbal points down on the first route; that's normal. To check it took: Pilot 2 shows two extra settings, Side Overlap (Oblique) and Frontal Overlap (Oblique), and the estimated time gets several times longer. Leave the oblique overlaps at their defaults." : "Straight down. Best for ground and volumes.");
+  if(j.coll) R("Route settings","Grid route", j.coll==="Oblique"? "Off" : "Optional", j.coll==="Oblique"? "Turn it off. With Grid Route on, the gimbal stays pointed straight down and the drone only flies the box 2 ways, so you don't get the tilted views of the walls. With it off, Oblique flies the tilted routes." : "On flies the box 2 ways, crossing over itself, with the camera straight down. Turn it on if you want extra coverage of piles and berms; it takes about twice as long.");
   if(!line) R("Route settings","Altitude mode", hi? "Real-Time Follow" : "Relative to Takeoff", hi? `DJI requires Real-Time Follow for ${rateName}. The drone holds its height off what the lidar sees. It works from 98 to 984 ft.` : "Steady and simple on a flat site. Use Real-Time Follow if the ground rises or drops more than a quarter of your flight height.");
   R("Route settings", line? "Height above line" : hi? "Follow altitude" : "Route altitude", `${h} ft`, line? "Measured from the highest wire. DJI recommends 164 to 262 ft for transmission lines and 98 to 164 ft for distribution." : j.id==="tank"? "For a sharp 3D model, aim for about 100 ft above the top of the tank, and never closer than 66 ft." : "Keep at least 66 ft above the tallest thing in the box.");
   if(!line){
