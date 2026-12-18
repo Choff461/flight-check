@@ -1144,6 +1144,17 @@ $("l3hQ").addEventListener("click", ()=>l3Info(L3.job==="line"? "Height above th
 $("l3priQ").addEventListener("click", ()=>l3Info("Accuracy or detail", L3.pri==="det"? "Most detail" : "Best accuracy", "", [["Best accuracy", "The settings DJI's accuracy numbers are based on. Use it any time you'll measure from the scan or compare it to a model."], ["Most detail", "Packs in more points and scans from more angles, so it shows more of the sides. DJI says it is a little less accurate. Good for a scan you mainly want to look at."]]));
 $("l3nums").addEventListener("click", e=>{ const b = e.target.closest("button"); if(!b) return; const n = l3Nums[+b.dataset.n]; l3Info(n.label, n.val, n.unit, n.detail); });
 
+/* self-update: phones hold on to the old page, so check for a newer build and load it */
+const BUILD = "2026-12-18.7";
+function checkUpdate(){
+  fetch("./index.html?t="+Date.now(), {cache:"no-store"}).then(r=>r.text()).then(t=>{
+    const m = t.match(/const BUILD = "([^"]+)"/); if(!m || m[1]===BUILD) return;
+    if(new URLSearchParams(location.search).get("b")===m[1]) return;
+    location.replace("./?b="+encodeURIComponent(m[1]));
+  }).catch(()=>{});
+}
+checkUpdate(); document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible") checkUpdate(); });
+
 /* start */
 showTab(store.get("tab","wx")); showTab.ready = true;
 $("vglyph").innerHTML = '<svg class="spin" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>';
