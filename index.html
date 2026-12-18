@@ -868,7 +868,7 @@ $("tabs").addEventListener("click", e=>{ const b = e.target.closest("button"); i
 const L3_JOBS = [
   {id:"struct",  name:"Pipe racks & structures", route:"Area Route", coll:"Oblique", scan:"Star-Shaped", ret:16, mph:11, side:80, fwd:70, margin:33},
   {id:"terrain", name:"Terrain & stockpiles",    route:"Area Route", coll:"Ortho",   scan:"Linear",         ret:8,  mph:22, side:30, fwd:70},
-  {id:"tank",    name:"Tanks & vessels",         route:"Area Route", coll:"Oblique", scan:"Star-Shaped",    ret:8,  mph:11, side:80, fwd:70, margin:33},
+  {id:"tank",    name:"Tanks & vessels",         route:"Area Route", coll:"Oblique", scan:"Star-Shaped",    ret:16, mph:11, side:80, fwd:70, margin:50},
   {id:"line",    name:"Power lines & corridors", route:"Power Line Follow", coll:null, scan:"Non-repetitive", ret:16, mph:22, side:null, fwd:null}
 ];
 const L3_H = (()=>{ const a=[]; for(let h=40;h<=400;h+=10) a.push(h); for(let h=450;h<=1000;h+=50) a.push(h); for(let h=1100;h<=1600;h+=100) a.push(h); return a; })();
@@ -944,7 +944,7 @@ function l3Plan(jobId, h, pri){
   R("Payload settings","RGB coloring", "On", "Colors the point cloud from the photos, so it's far easier to read in Terra.");
   if(j.coll) R("Route settings","Collection", j.coll, j.coll==="Oblique"? "Tilts the sensor so it sees the sides, not just the tops. Pilot 2 adds oblique overlap settings. Leave those at their defaults." : "Straight down. Best for ground and volumes.");
   if(!line) R("Route settings","Altitude mode", hi? "Real-Time Follow" : "Relative to Takeoff", hi? `DJI requires Real-Time Follow for ${rateName}. The drone holds its height off what the lidar sees. It works from 98 to 984 ft.` : "Steady and simple on a flat site. Use Real-Time Follow if the ground rises or drops more than a quarter of your flight height.");
-  R("Route settings", line? "Height above line" : hi? "Follow altitude" : "Route altitude", `${h} ft`, line? "Measured from the highest wire. DJI recommends 164 to 262 ft for transmission lines and 98 to 164 ft for distribution." : "Keep at least 66 ft above the tallest thing in the box.");
+  R("Route settings", line? "Height above line" : hi? "Follow altitude" : "Route altitude", `${h} ft`, line? "Measured from the highest wire. DJI recommends 164 to 262 ft for transmission lines and 98 to 164 ft for distribution." : j.id==="tank"? "For a sharp 3D model, aim for about 100 ft above the top of the tank, and never closer than 66 ft." : "Keep at least 66 ft above the tallest thing in the box.");
   if(!line){
     R("Route settings","Elevation optimization", "On", "On in DJI's own setup. Leave it on.");
     R("Route settings","Safe takeoff altitude", "66 ft", "The drone climbs straight up to this height before heading to the first line. 66 ft is DJI's default. Raise it only if something taller than that sits between you and the route, like a stack or a tower.");
@@ -952,12 +952,13 @@ function l3Plan(jobId, h, pri){
     R("Route settings","Efficiency mode", "Off", "Saves time by trimming the calibration runs, but DJI says it can slightly reduce accuracy. If you do turn it on, switch on Point Cloud Accuracy Optimization in Terra.");
   }
   R("Route settings","Speed", `${j.mph} mph`, "Slower puts more points on the subject. DJI tested accuracy at 34 mph, so there's room to speed up on big areas.");
-  if(!line) R("Route settings","Course angle", "Pilot 2's pick", "Pilot 2 lines the passes up with the long side of your box, which means the fewest turns. For the most complete scan of tanks and steel, save a copy of the route with the angle turned 90° and fly both.");
+  if(j.id==="tank") R("Route settings","Course angle", "Fly it twice", "Fly the route once at Pilot 2's angle, then save a copy turned 90° and fly that too. Every side of the shell gets scanned from two directions, which makes the 3D model much more complete.");
+  else if(!line) R("Route settings","Course angle", "Pilot 2's pick", "Pilot 2 lines the passes up with the long side of your box, which means the fewest turns. For the most complete scan of tanks and steel, save a copy of the route with the angle turned 90° and fly both.");
   R("Route settings","Upon completion", "Return To Home", "Brings the drone straight back when the scan is done.");
   if(j.side!=null){
     R("Advanced","Side overlap (LiDAR)", `${j.side}%`, j.side>=50? "DJI's own tests use 20%. 80% puts the passes close together, so even a small site gets several passes and every side of the steel is seen from more than one angle." : "DJI's own tests use 20%. A little extra fills in the sides of piles and berms.");
     R("Advanced","Forward overlap (Visible)", `${j.fwd}%`, "Photo overlap, used to color the points and build the photo map.");
-    if(j.margin) R("Advanced","Margin", `${j.margin} ft`, "Adds passes just outside your box that look back in, so the outside edges of the tanks and steel get scanned too.");
+    if(j.margin) R("Advanced","Margin", `${j.margin} ft`, j.id==="tank"? "Set it about equal to the tank's height. The passes outside the box are the ones that scan the shell." : "Adds passes just outside your box that look back in, so the outside edges of the tanks and steel get scanned too.");
   }
   if(!line){
     R("Advanced","Photo mode", "Timed Interval Shot", "Takes photos on a steady timer so the color on the points comes out even. Leave it.");
