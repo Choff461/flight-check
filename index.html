@@ -178,11 +178,69 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,30px);background:var(--sheet);border:1px solid var(--line);box-shadow:var(--shadow);padding:11px 16px;border-radius:14px;font-size:14.5px;opacity:0;transition:.25s;z-index:40;max-width:90vw;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .spin{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+
+/* tabs */
+body{padding-bottom:calc(98px + env(safe-area-inset-bottom))}
+.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:min(calc(100% - 24px),480px);z-index:15;display:flex;gap:4px;padding:6px;border-radius:28px;
+  background:color-mix(in srgb,var(--sheet) 86%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);border:1px solid var(--line);box-shadow:0 2px 6px rgba(0,0,0,.08),0 18px 40px -14px rgba(0,0,0,.8)}
+.tabs button{position:relative;flex:1 1 0;min-height:56px;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:12px;font-weight:600;color:var(--mute)}
+.tabs button::before{content:"";position:absolute;top:5px;left:50%;width:52px;height:30px;margin-left:-26px;border-radius:15px;background:var(--blue);opacity:0;transition:opacity .2s}
+.tabs button svg{position:relative}
+.tabs button.on{color:var(--blue)}
+.tabs button.on::before{opacity:.14}
+.toast{bottom:calc(100px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+
+/* L3 */
+.l3{max-width:620px}
+.l3head{display:flex;align-items:baseline;justify-content:space-between;padding:6px 4px 0}
+.l3head h1{margin:0;font-size:28px;font-weight:700;letter-spacing:-.02em}
+.l3head span{font-size:13.5px;color:var(--mute);font-weight:600}
+.jobs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.jobs button{min-height:52px;padding:8px 12px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:14.5px;font-weight:650;line-height:1.2;text-align:left;color:var(--mute)}
+.jobs button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.hrow{display:flex;align-items:flex-end;justify-content:space-between}
+.hrow .lab{font-size:12.5px;font-weight:650;color:var(--mute)}
+.hval{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
+.hval small{font-size:18px;color:var(--mute);font-weight:600;margin-left:5px;letter-spacing:0}
+.step{display:flex;gap:8px}
+.step button{width:48px;height:44px;border-radius:13px;background:var(--card2);font-size:24px;font-weight:500;line-height:1}
+.step button:active{transform:scale(.94)}
+#l3slider{width:100%;margin:8px 0 0;accent-color:var(--blue);height:44px}
+.seg{display:flex;gap:3px;padding:3px;border-radius:14px;background:var(--card2);margin-top:6px}
+.hint{font-size:13px;color:var(--mute);line-height:1.4;margin:10px 2px 0}
+.seg button{flex:1;height:44px;border-radius:10px;font-size:14.5px;font-weight:650;color:var(--mute)}
+.seg button.on{background:var(--bg2);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.warn{display:flex;gap:10px;align-items:flex-start;padding:11px 14px;border-radius:16px;font-size:14.5px;line-height:1.35;margin-top:8px;
+  background:color-mix(in srgb,var(--emg) 16%,var(--card));border:1px solid color-mix(in srgb,var(--emg) 45%,transparent)}
+.warn:first-child{margin-top:0}
+.warn[data-l="3"]{background:color-mix(in srgb,var(--stop) 18%,var(--card));border-color:color-mix(in srgb,var(--stop) 50%,transparent)}
+.warn i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--emg)}
+.warn[data-l="3"] i{background:var(--stop)}
+.list{padding:6px 16px 4px}
+.list .sec{margin:10px 0 6px}
+.list .sec.sub{color:var(--mute);opacity:.8;margin-top:14px}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:46px;padding:8px 0;border-top:1px solid var(--line);font-size:15.5px;text-align:left}
+.srow span{color:var(--mute);flex:1 1 auto;min-width:0}
+.srow b{font-weight:700;text-align:right;flex:0 1 auto}
+.srow .q{flex:none}
+.grid3 .tile .lab{padding-right:20px}
+.q{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--faint);color:var(--mute);font-size:13px;font-weight:700;line-height:1}
+.qbtn{display:inline-grid;place-items:center;width:44px;height:44px;margin:-11px -8px -11px -4px;vertical-align:middle}
+.grid3 .tile .q{position:absolute;top:10px;right:10px;width:18px;height:18px;font-size:11px}
+.dl li b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:3px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid3 .tile{min-height:104px;padding:12px 12px}
+.grid3 .tile .val{font-size:24px}
+.grid3 .tile .val small{display:block;font-size:12.5px;margin:2px 0 0}
+.grid3 .tile .lab{font-size:12px}
+.grid3 .tile .sub{font-size:11.5px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="pgWx">
 
   <div class="top">
     <button class="pill" id="locBtn" aria-label="Change location">
@@ -217,6 +275,30 @@ button{cursor:pointer;border:0;background:none;padding:0}
 
   <div class="foot" id="foot"></div>
 </div>
+
+<div class="wrap l3" id="pgL3" hidden>
+  <div class="l3head"><h1>L3 setup</h1><span>M400 · Zenmuse L3</span></div>
+  <div class="jobs" id="l3jobs" role="radiogroup" aria-label="Job"></div>
+  <section class="card">
+    <div class="hrow">
+      <div><div class="lab"><span id="l3hLab">Flight height above ground</span><button class="qbtn" id="l3hQ" aria-label="What is flight height?"><span class="q">?</span></button></div><div class="hval num"><span id="l3h">200</span><small>ft</small></div></div>
+      <div class="step"><button id="l3minus" aria-label="Lower">−</button><button id="l3plus" aria-label="Higher">+</button></div>
+    </div>
+    <input type="range" id="l3slider" min="0" step="1" aria-label="Flight height">
+    <div class="seg" id="l3pri"><button data-p="acc">Best accuracy</button><button data-p="det">Most detail</button></div>
+    <button class="srow" id="l3priQ" style="border:0;min-height:44px;padding:6px 2px 0;font-size:14px"><span>What's the difference?</span><span class="q">?</span></button>
+    <div class="hint" id="l3hint" hidden style="margin-top:4px">Trades some accuracy for coverage. If you'll measure from this scan, use Best accuracy.</div>
+  </section>
+  <div id="l3warn"></div>
+  <section class="grid3" id="l3nums"></section>
+  <section class="card list"><div class="sec">Set these in Pilot 2</div><div id="l3rows"></div></section>
+  <div class="foot" id="l3foot">Before takeoff: RTK shows FIX, DJI's CFexpress card in, obstacle sensing on.<br>After landing: wait 60 seconds before powering off or pulling the card.</div>
+</div>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="wx"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5 3.75 3.75 0 0 1 17.5 18z"/></svg>Weather</button>
+  <button data-tab="l3"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 3 20h18z"/><path d="M12 4v16M12 4 7.5 20M12 4l4.5 16"/></svg>L3</button>
+</nav>
 
 <div class="scrim" id="scrim"></div>
 
@@ -672,7 +754,7 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeSheets(); })
 $("grid").addEventListener("click", e=>{
   const b = e.target.closest(".tile"); if(!b || !lastEval) return; const t = lastEval.tiles.find(x=>x.id===b.dataset.id); if(!t) return;
   $("tsTitle").textContent = t.label; $("tsBig").innerHTML = `${t.val}${t.unit?`<small>${t.unit}</small>`:""}`;
-  const bd = $("tsBadge"); bd.dataset.l = t.l; bd.textContent = t.l<0? "No data" : t.l===0? "Within limits" : LNAME[t.l];
+  const bd = $("tsBadge"); bd.hidden = false; bd.dataset.l = t.l; bd.textContent = t.l<0? "No data" : t.l===0? "Within limits" : LNAME[t.l];
   const lines = []; if(t.l>0 && t.title) lines.push(`<li>${esc(t.title)}.</li>`); if(t.l>=1 && t.risk) lines.push(`<li>${esc(t.risk)}</li>`);
   t.detail.forEach(x=>lines.push(`<li class="m">${/<a /.test(x)? x : esc(x)}</li>`));
   $("tsList").innerHTML = lines.join(""); openSheet("tileSheet");
@@ -726,7 +808,7 @@ function useGPS(silent){
   if(!navigator.geolocation){ if(!silent) toast("This device won't share its location"); openSheet("locSheet"); return; }
   $("locName").textContent = "Finding you…";
   navigator.geolocation.getCurrentPosition(p=>setLoc(p.coords.latitude, p.coords.longitude, ""),
-    ()=>{ if(S.loc) $("locName").textContent = S.loc.name; if(!silent) toast("Location is blocked. Search for a place instead."); if(!S.loc){ drawSaved(); openSheet("locSheet"); } },
+    ()=>{ if(S.loc) $("locName").textContent = S.loc.name; if(!silent) toast("Location is blocked. Search for a place instead."); if(!S.loc && !$("pgWx").hidden){ drawSaved(); openSheet("locSheet"); } },
     {enableHighAccuracy:true, timeout:12000, maximumAge:60000});
 }
 $("gpsBtn").addEventListener("click", ()=>useGPS(false));
@@ -770,7 +852,144 @@ $("verdict").addEventListener("click", ()=>{ if(!S.wx && S.loc) loadAll(true); }
 setInterval(()=>{ if(document.visibilityState==="visible") loadAll(false); }, 5*60e3);
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && S.loadedAt && Date.now()-S.loadedAt>3*60e3) loadAll(false); });
 
+
+/* ---------- Tabs ---------- */
+function showTab(t){
+  if(t!=="l3") t = "wx";
+  $("pgWx").hidden = t!=="wx"; $("pgL3").hidden = t!=="l3";
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.tab===t));
+  document.querySelectorAll("#tabs button").forEach(b=>{ if(b.dataset.tab===t) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
+  store.set("tab", t); closeSheets(); window.scrollTo(0,0);
+  if(t==="l3") renderL3(); else if(!S.loc && showTab.ready){ drawSaved(); openSheet("locSheet"); }
+}
+$("tabs").addEventListener("click", e=>{ const b = e.target.closest("button"); if(b) showTab(b.dataset.tab); });
+
+/* ---------- L3 setup (Zenmuse L3 on M400). Rates, returns, heights and photo sizes are DJI's published figures. ---------- */
+const L3_JOBS = [
+  {id:"struct",  name:"Pipe racks & structures", route:"Area Route", coll:"Oblique", scan:"Star-Shaped", ret:16, mph:11, side:50, fwd:80},
+  {id:"terrain", name:"Terrain & stockpiles",    route:"Area Route", coll:"Ortho",   scan:"Linear",         ret:8,  mph:22, side:30, fwd:70},
+  {id:"tank",    name:"Tanks & vessels",         route:"Area Route", coll:"Oblique", scan:"Star-Shaped",    ret:8,  mph:11, side:50, fwd:80},
+  {id:"line",    name:"Power lines & corridors", route:"Power Line Follow", coll:null, scan:"Non-repetitive", ret:16, mph:22, side:null, fwd:null}
+];
+const L3_H = (()=>{ const a=[]; for(let h=40;h<=400;h+=10) a.push(h); for(let h=450;h<=1000;h+=50) a.push(h); for(let h=1100;h<=1600;h+=100) a.push(h); return a; })();
+const L3_WHAT = {
+  "Route type":"The kind of flight plan you draw in Pilot 2.",
+  "Return mode":"One laser pulse can bounce back more than once: off a pipe, then the pipe behind it, then the ground. This is how many bounces the L3 keeps.",
+  "Sampling rate":"How many laser pulses the L3 fires each second. More pulses means more points.",
+  "Scanning mode":"The pattern the laser sweeps in under the drone.",
+  "Photo resolution":"The size of the photos the L3 takes while it scans.",
+  "RGB coloring":"Paints every lidar point with its real color from the photos.",
+  "Collection":"Whether the sensor looks straight down or at an angle.",
+  "Altitude mode":"What the drone measures its height from.",
+  "Route altitude":"How high the drone flies the route, measured from where it took off.",
+  "Follow altitude":"How high the drone stays above whatever is under it.",
+  "Height above line":"How far above the wires the drone flies.",
+  "Elevation optimization":"A DJI option meant to improve how accurate heights are in the scan.",
+  "IMU calibration":"Quick speed-up and slow-down runs that keep the L3's motion sensor accurate, so the scan lines up.",
+  "Efficiency mode":"A shortcut that skips some calibration moves to finish the flight faster.",
+  "Speed":"How fast the drone flies along each pass.",
+  "Side overlap (LiDAR)":"How much each pass overlaps the pass beside it.",
+  "Forward overlap (Visible)":"How much each photo overlaps the next one."
+};
+const L3_RET = {4:"Quad (4)", 8:"Octa (8)", 16:"Hexadeca (16)"};
+const L3_SCAN = {
+  "Linear":"DJI: Linear gives the highest positional accuracy and the most even point spacing. Use it any time you'll measure from the scan.",
+  "Star-Shaped":"Scans from several angles, so it sees more of the sides. DJI: slightly lower accuracy than Linear, with broader coverage.",
+  "Non-repetitive":"Widest look at wires and towers, and what DJI uses for power lines. DJI: the lowest accuracy of the three modes."
+};
+const L3 = Object.assign({job:"struct", h:200, pri:"acc"}, store.get("l3", {}));
+if(!L3_JOBS.some(j=>j.id===L3.job)) L3.job = "struct";
+if(!L3_H.includes(L3.h)) L3.h = 200;
+if(L3.pri!=="det") L3.pri = "acc";
+let l3Rows = [], l3Nums = [];
+
+/* Pure: everything the L3 tab shows, from job + height (ft) + priority. */
+function l3Plan(jobId, h, pri){
+  const j = L3_JOBS.find(x=>x.id===jobId), line = j.id==="line", warns = [], rows = [];
+  // Sampling rate. DJI: 2 MHz to 164 ft (50 m), 1 MHz to 328 ft (100 m), 350 kHz to 984 ft (300 m), 100 kHz above.
+  // DJI's manual: 1 MHz and 2 MHz need Real-Time Follow (works from 98 ft / 30 m), and Power Line Follow is 350 kHz.
+  const det = pri==="det" && !line;
+  let khz = h>984? 100 : 350;
+  if(det && h>=98){ if(h<=164) khz = 2000; else if(h<=328) khz = 1000; }
+  const hi = khz>=1000, rateName = hi? `${khz/1000} MHz` : `${khz} kHz`;
+  const maxRet = khz===2000? 4 : khz===1000? 8 : 16, ret = Math.min(j.ret, maxRet);
+  const mp100 = h>492; // DJI: 12K (100 MP) above 492 ft (150 m), 6K (25 MP) at or below
+  const scan = det || line? j.scan : "Linear";
+
+  if(h<66) warns.push({l:2, t:`Under 66 ft the photos can show a seam. Stay 66 ft or more ${line? "from the line" : "above the subject"}.`});
+  if(det && !hi) warns.push({l:2, t: h<98? `Too low for the high-detail rates. They need Real-Time Follow, which starts at 98 ft.` : `Too high for the high-detail rates. Drop to 328 ft for 1 MHz or 164 ft for 2 MHz.`});
+  if(line && h>262) warns.push({l:2, t:`Farther than DJI recommends: 164 to 262 ft above transmission lines, 98 to 164 ft above distribution.`});
+  if(!line && h>400) warns.push({l:2, t:`Above 400 ft needs a waiver, unless you stay within 400 ft of a structure.`});
+
+  const R = (g,k,v,why)=>rows.push({g,k,v,why});
+  R("Route","Route type", j.route, line? "Use Power Line Follow on lines of 10 kV and up. It tracks the wire for you. For pipelines and roads, use a Linear Route instead." : "Draw the box around the job and Pilot 2 plans the passes.");
+  R("Payload settings","Return mode", L3_RET[ret], ret<j.ret? `${rateName} tops out at ${ret} returns. That's the trade for the faster rate.` : ret===16? "More returns catch the edges of steel and wire, and what sits behind them. It only costs file size." : "Enough to get through grass, brush and handrails. Go to Hexadeca for thick brush or trees.");
+  R("Payload settings","Sampling rate", rateName,
+    khz===350? (line? "DJI recommends 350 kHz for Power Line Follow." : "DJI's accuracy numbers are measured at 350 kHz. Good up to 984 ft.") :
+    khz===100? "Above 984 ft the laser needs the slower, stronger pulse to reach the ground." :
+    khz===1000? "About 3 times the points of 350 kHz. DJI recommends it only at 328 ft and under, requires Real-Time Follow, and warns it can produce measurement errors." :
+    "About 6 times the points of 350 kHz. DJI recommends it only at 164 ft and under, requires Real-Time Follow, and warns it can produce measurement errors.");
+  R("Payload settings","Scanning mode", scan, L3_SCAN[scan]);
+  R("Payload settings","Photo resolution", mp100? "12K" : "6K", "DJI recommends 12K above 492 ft to keep the photos sharp. Below that, 6K is plenty and saves card space.");
+  R("Payload settings","RGB coloring", "On", "Colors the point cloud from the photos, so it's far easier to read in Terra.");
+  if(j.coll) R("Route settings","Collection", j.coll, j.coll==="Oblique"? "Tilts the sensor so it sees the sides, not just the tops. Pilot 2 adds oblique overlap settings. Leave those at their defaults." : "Straight down. Best for ground and volumes.");
+  if(!line) R("Route settings","Altitude mode", hi? "Real-Time Follow" : "Relative to Takeoff", hi? `DJI requires Real-Time Follow for ${rateName}. The drone holds its height off what the lidar sees. It works from 98 to 984 ft.` : "Steady and simple on a flat site. Use Real-Time Follow if the ground rises or drops more than a quarter of your flight height.");
+  R("Route settings", line? "Height above line" : hi? "Follow altitude" : "Route altitude", `${h} ft`, line? "Measured from the highest wire. DJI recommends 164 to 262 ft for transmission lines and 98 to 164 ft for distribution." : "Keep at least 66 ft above the tallest thing in the box.");
+  if(!line){
+    R("Route settings","Elevation optimization", "On", "On in DJI's own setup. Leave it on.");
+    R("Route settings","IMU calibration", "On", "Adds short calibration runs that keep the scan from drifting. They reach past your box, so make sure that space is clear.");
+    R("Route settings","Efficiency mode", "Off", "Saves time by trimming the calibration runs, but DJI says it can slightly reduce accuracy. If you do turn it on, switch on Point Cloud Accuracy Optimization in Terra.");
+  }
+  R("Route settings","Speed", `${j.mph} mph`, "Slower puts more points on the subject. DJI tested accuracy at 34 mph, so there's room to speed up on big areas.");
+  if(j.side!=null){
+    R("Advanced","Side overlap (LiDAR)", `${j.side}%`, j.side>=50? "DJI's own tests use 20%. 50% covers everything twice, so there are fewer holes behind steel." : "DJI's own tests use 20%. A little extra fills in the sides of piles and berms.");
+    R("Advanced","Forward overlap (Visible)", `${j.fwd}%`, "Photo overlap, used to color the points and build the photo map.");
+  }
+
+  // Numbers. Swath: 80 degree scan. Density fitted to Pilot 2's own readout (0.69 x pulses / area swept), single pass.
+  const swath = 2*h*Math.tan(rad(40)), v = j.mph*MI/3600, m2 = 0.69*khz*1000/(v*swath*FT), ft2 = m2*FT*FT;
+  const gsd = h*0.0012*(mp100?1:2); // inches per pixel: 100 MP is 3 cm at 300 m; 25 MP is twice that
+  const nums = [
+    {label:"Point density", short:"Density", val: ft2>=10? Math.round(ft2) : ft2.toFixed(1), unit:"pts/ft²", sub:"one pass", detail:["Estimated points on each square foot of ground from a single pass.", j.side? `With ${j.side}% side overlap, the overlapping strips get more.` : "Slower flight or a lower height raises it.", "Pilot 2 shows its own Point Cloud Density on the route screen. Trust that one."]},
+    {label:"Swath", val: Math.round(swath), unit:"ft", sub: j.side!=null? `${Math.round(swath*(1-j.side/100))} ft apart` : "each pass", detail:["Width of ground the lidar covers on each pass.", j.side!=null? `At ${j.side}% side overlap the passes land about ${Math.round(swath*(1-j.side/100))} ft apart.` : "One pass covers this much either side of the line."]},
+    {label:"Photo detail", short:"Pixel size", val: gsd<1? gsd.toFixed(2) : gsd.toFixed(1), unit:"in/px", sub: mp100? "12K photos" : "6K photos", detail:["Size of one photo pixel on the ground. Smaller is sharper.", "Pilot 2 calls this Ortho GSD."]}
+  ];
+  return {job:j, khz, rateName, ret, scan, warns, rows, nums};
+}
+
+function renderL3(){
+  const P = l3Plan(L3.job, L3.h, L3.pri), line = L3.job==="line";
+  $("l3jobs").innerHTML = L3_JOBS.map(j=>`<button role="radio" aria-checked="${j.id===L3.job}" data-job="${j.id}" class="${j.id===L3.job?"on":""}">${esc(j.name)}</button>`).join("");
+  $("l3hLab").textContent = line? "Height above the line" : "Flight height above ground";
+  $("l3h").textContent = L3.h; const sl = $("l3slider"); sl.max = l3Max(); sl.value = L3_H.indexOf(L3.h); sl.setAttribute("aria-valuetext", L3.h+" ft");
+  $("l3pri").hidden = line; $("l3hint").hidden = line || L3.pri!=="det";
+  document.querySelectorAll("#l3pri button").forEach(b=>b.classList.toggle("on", b.dataset.p===L3.pri));
+  $("l3warn").innerHTML = P.warns.map(w=>`<div class="warn" data-l="${w.l}"><i></i><span>${esc(w.t)}</span></div>`).join("");
+  let g = "", h = ""; l3Rows = P.rows;
+  P.rows.forEach((r,i)=>{ if(r.g!==g){ g = r.g; h += `<div class="sec sub">${esc(g)}</div>`; }
+    h += `<button class="srow" data-i="${i}"><span>${esc(r.k)}</span><b class="num">${esc(r.v)}</b><span class="q" aria-label="What is this?">?</span></button>`; });
+  $("l3rows").innerHTML = h;
+  l3Nums = P.nums;
+  $("l3nums").innerHTML = P.nums.map((n,i)=>`<button class="tile" data-l="-1" data-n="${i}"><span class="lab">${n.short||n.label}</span><span class="q">?</span><span class="val num">${n.val}<small>${n.unit}</small></span><span class="sub">${esc(n.sub)}</span></button>`).join("");
+}
+function l3Max(){ return L3.job==="line"? L3_H.indexOf(400) : L3_H.length-1; }
+function l3Set(k,v){ L3[k] = v; if(L3_H.indexOf(L3.h)>l3Max()) L3.h = L3_H[l3Max()]; store.set("l3", L3); renderL3(); }
+function l3Info(title, big, unit, lines){
+  $("tsTitle").textContent = title; $("tsBig").innerHTML = `${esc(String(big))}${unit?`<small>${unit}</small>`:""}`;
+  $("tsBadge").hidden = true; $("tsList").innerHTML = lines.map(x=>Array.isArray(x)? `<li><b>${esc(x[0])}</b>${esc(x[1])}</li>` : `<li>${esc(x)}</li>`).join(""); openSheet("tileSheet");
+}
+$("l3jobs").addEventListener("click", e=>{ const b = e.target.closest("button"); if(b) l3Set("job", b.dataset.job); });
+$("l3pri").addEventListener("click", e=>{ const b = e.target.closest("button"); if(b) l3Set("pri", b.dataset.p); });
+$("l3slider").addEventListener("input", e=>l3Set("h", L3_H[+e.target.value]));
+$("l3minus").addEventListener("click", ()=>l3Set("h", L3_H[Math.max(0, L3_H.indexOf(L3.h)-1)]));
+$("l3plus").addEventListener("click", ()=>l3Set("h", L3_H[Math.min(l3Max(), L3_H.indexOf(L3.h)+1)]));
+$("l3rows").addEventListener("click", e=>{ const b = e.target.closest(".srow"); if(!b) return; const r = l3Rows[+b.dataset.i]; l3Info(r.k, r.v, "", [["What it is", L3_WHAT[r.k]||""], ["Why this setting", r.why]]); });
+$("l3hQ").addEventListener("click", ()=>l3Info(L3.job==="line"? "Height above the line" : "Flight height", L3.h, "ft", [["What it is", "How high the drone flies during the scan."], ["How to pick", "Lower gives more points and sharper photos, but takes longer to cover the area. Stay at least 66 ft above the tallest thing you're scanning."]]));
+$("l3priQ").addEventListener("click", ()=>l3Info("Accuracy or detail", L3.pri==="det"? "Most detail" : "Best accuracy", "", [["Best accuracy", "The settings DJI's accuracy numbers are based on. Use it any time you'll measure from the scan or compare it to a model."], ["Most detail", "Packs in more points and scans from more angles, so it shows more of the sides. DJI says it is a little less accurate. Good for a scan you mainly want to look at."]]));
+$("l3nums").addEventListener("click", e=>{ const b = e.target.closest(".tile"); if(!b) return; const n = l3Nums[+b.dataset.n]; l3Info(n.label, n.val, n.unit, n.detail); });
+
 /* start */
+showTab(store.get("tab","wx")); showTab.ready = true;
 $("vglyph").innerHTML = '<svg class="spin" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>';
 if(S.loc){ loadAll(true); } else { useGPS(true); }
 </script>
