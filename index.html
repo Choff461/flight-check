@@ -192,50 +192,97 @@ body{padding-bottom:calc(98px + env(safe-area-inset-bottom))}
 [hidden]{display:none!important}
 
 /* L3 */
-.l3{max-width:620px}
-.l3head{display:flex;align-items:baseline;justify-content:space-between;padding:6px 4px 0}
-.l3head h1{margin:0;font-size:28px;font-weight:700;letter-spacing:-.02em}
-.l3head span{font-size:13.5px;color:var(--mute);font-weight:600}
+.l3{max-width:620px;--c1:#38e1ff;--c2:var(--blue)}
+.l3head{display:flex;align-items:center;justify-content:space-between;padding:6px 4px 0}
+.l3head h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.03em}
+.chip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:12.5px;font-weight:650;color:var(--mute)}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:pulse 2.4s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 70%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
 .jobs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.jobs button{min-height:52px;padding:8px 12px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:14.5px;font-weight:650;line-height:1.2;text-align:left;color:var(--mute)}
-.jobs button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.jobs button{position:relative;display:flex;align-items:center;gap:10px;min-height:58px;padding:8px 12px;border-radius:18px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:650;line-height:1.2;text-align:left;color:var(--mute);transition:transform .12s,background .2s,color .2s,box-shadow .2s}
+.jobs button:active{transform:scale(.97)}
+.jobs button .ji{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--card2);transition:background .2s}
+.jobs button.on{color:#fff;border-color:transparent;background:linear-gradient(135deg,#0a84ff,#0064d6 60%,#00a7c7);box-shadow:0 10px 26px -10px rgba(10,132,255,.75),inset 0 1px 0 rgba(255,255,255,.25)}
+.jobs button.on .ji{background:rgba(255,255,255,.2)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
-.hrow{display:flex;align-items:flex-end;justify-content:space-between}
-.hrow .lab{font-size:12.5px;font-weight:650;color:var(--mute)}
-.hval{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
-.hval small{font-size:18px;color:var(--mute);font-weight:600;margin-left:5px;letter-spacing:0}
-.step{display:flex;gap:8px}
-.step button{width:48px;height:44px;border-radius:13px;background:var(--card2);font-size:24px;font-weight:500;line-height:1}
-.step button:active{transform:scale(.94)}
-#l3slider{width:100%;margin:8px 0 0;accent-color:var(--blue);height:44px}
-.seg{display:flex;gap:3px;padding:3px;border-radius:14px;background:var(--card2);margin-top:6px}
-.hint{font-size:13px;color:var(--mute);line-height:1.4;margin:10px 2px 0}
-.seg button{flex:1;height:44px;border-radius:10px;font-size:14.5px;font-weight:650;color:var(--mute)}
-.seg button.on{background:var(--bg2);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+
+/* scope: always dark, like an instrument */
+.scope{position:relative;overflow:hidden;border-radius:26px;color:#f5f7fb;background:#070b16;border:1px solid rgba(120,170,255,.18);box-shadow:0 22px 50px -24px rgba(10,132,255,.55),inset 0 1px 0 rgba(255,255,255,.06)}
+.scope svg{display:block;width:100%;height:auto}
+.scope .hud{position:absolute;left:16px;right:14px;top:12px;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.scope .hud>*{pointer-events:auto}
+.scope .lab{font-size:12px;font-weight:650;color:rgba(235,240,250,.62);display:flex;align-items:center}
+.hval{font-size:46px;font-weight:800;letter-spacing:-.04em;line-height:1;margin-top:2px;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+.hval small{font-size:17px;color:rgba(235,240,250,.62);font-weight:650;margin-left:5px;letter-spacing:0}
+.step{display:flex;gap:6px}
+.step button{width:46px;height:44px;border-radius:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.1);color:#fff;font-size:24px;font-weight:400;line-height:1;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.step button:active{transform:scale(.92);background:rgba(255,255,255,.2)}
+.scope .q{border-color:rgba(235,240,250,.4);color:rgba(235,240,250,.75)}
+.sld{padding:2px 16px 8px}
+#l3slider{-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;margin:0;background:transparent;--p:20%}
+#l3slider::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--c2),var(--c1)) 0/var(--p) 100% no-repeat,rgba(255,255,255,.14)}
+#l3slider::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--c2),var(--c1)) 0/var(--p) 100% no-repeat,rgba(255,255,255,.14)}
+#l3slider::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 6px rgba(56,225,255,.2),0 4px 12px rgba(0,0,0,.5)}
+#l3slider::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 6px rgba(56,225,255,.2),0 4px 12px rgba(0,0,0,.5)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid rgba(255,255,255,.08)}
+.stats button{position:relative;text-align:left;padding:12px 10px 13px 16px;color:inherit;border-left:1px solid rgba(255,255,255,.08)}
+.stats button:first-child{border-left:0}
+.stats button:active{background:rgba(255,255,255,.06)}
+.stats .sl{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:rgba(235,240,250,.5)}
+.stats .sv{font-size:25px;font-weight:800;letter-spacing:-.03em;line-height:1.15;margin-top:3px;background:linear-gradient(180deg,#fff,#9fe9ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stats .su{font-size:12px;font-weight:650;color:rgba(235,240,250,.62)}
+.stats .ss{font-size:11.5px;color:rgba(235,240,250,.45);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prop{animation:prop .12s linear infinite alternate;transform-box:fill-box;transform-origin:center}
+@keyframes prop{from{transform:scaleX(1)}to{transform:scaleX(.25)}}
+.sweep{animation:sweep 1.5s ease-in-out infinite alternate}
+@keyframes sweep{from{transform:rotate(-39deg)}to{transform:rotate(39deg)}}
+.pt{animation:tw 1.8s ease-in-out infinite alternate}
+@keyframes tw{from{opacity:.25}to{opacity:1}}
+#scnDrone{transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+
+.seg{position:relative;display:flex;padding:3px;border-radius:15px;background:var(--card2)}
+.seg::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:12px;background:var(--bg2);box-shadow:0 1px 5px rgba(0,0,0,.28);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.seg[data-p="det"]::before{transform:translateX(100%)}
+.seg button{position:relative;flex:1;height:44px;border-radius:12px;font-size:14.5px;font-weight:650;color:var(--mute);transition:color .2s}
+.seg button.on{color:var(--text)}
+.modecard{padding:10px}
+.hint{display:flex;align-items:center;gap:8px;width:100%;text-align:left;font-size:13px;color:var(--mute);line-height:1.4;padding:10px 6px 2px;min-height:44px}
+.hint span:first-child{flex:1}
 .warn{display:flex;gap:10px;align-items:flex-start;padding:11px 14px;border-radius:16px;font-size:14.5px;line-height:1.35;margin-top:8px;
   background:color-mix(in srgb,var(--emg) 16%,var(--card));border:1px solid color-mix(in srgb,var(--emg) 45%,transparent)}
 .warn:first-child{margin-top:0}
-.warn[data-l="3"]{background:color-mix(in srgb,var(--stop) 18%,var(--card));border-color:color-mix(in srgb,var(--stop) 50%,transparent)}
 .warn i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--emg)}
-.warn[data-l="3"] i{background:var(--stop)}
-.list{padding:6px 16px 4px}
-.list .sec{margin:10px 0 6px}
-.list .sec.sub{color:var(--mute);opacity:.8;margin-top:14px}
-.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:46px;padding:8px 0;border-top:1px solid var(--line);font-size:15.5px;text-align:left}
-.srow span{color:var(--mute);flex:1 1 auto;min-width:0}
-.srow b{font-weight:700;text-align:right;flex:0 1 auto}
-.srow .q{flex:none}
-.grid3 .tile .lab{padding-right:20px}
+
+/* checklist */
+.prog{display:flex;align-items:center;gap:12px;padding:8px 4px 0}
+.prog h2{margin:0;font-size:19px;font-weight:750;letter-spacing:-.01em;flex:1}
+.prog .cnt{font-size:13px;font-weight:650;color:var(--mute);font-variant-numeric:tabular-nums}
+.prog .clr{font-size:13px;font-weight:650;color:var(--blue);padding:10px 2px}
+.pbar{height:5px;border-radius:3px;background:var(--card2);overflow:hidden;margin:0 4px}
+.pbar b{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,var(--c2),var(--c1));transition:width .35s cubic-bezier(.2,.8,.2,1)}
+.pbar.full b{background:var(--ok)}
+.grp{padding:4px 14px 2px}
+.ghead{display:flex;align-items:center;gap:10px;padding:10px 0 9px}
+.ghead .n{flex:none;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-size:12.5px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--c2),#00a7c7)}
+.ghead b{flex:1;font-size:13px;font-weight:750;letter-spacing:.06em;text-transform:uppercase}
+.ghead span{font-size:12.5px;font-weight:650;color:var(--mute);font-variant-numeric:tabular-nums}
+.grp.all .ghead .n{background:var(--ok)}
+.srow{display:flex;align-items:center;gap:10px;min-height:50px;padding:7px 0;border-top:1px solid var(--line);font-size:15px;cursor:pointer;-webkit-user-select:none;user-select:none}
+.srow .ck{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--faint);display:grid;place-items:center;transition:background .2s,border-color .2s,transform .2s}
+.srow .ck svg{opacity:0;transform:scale(.4);transition:opacity .2s,transform .25s cubic-bezier(.3,1.6,.5,1)}
+.srow.done .ck{background:var(--ok);border-color:var(--ok)}
+.srow.done .ck svg{opacity:1;transform:none}
+.srow .k{flex:1 1 auto;min-width:0;color:var(--mute);line-height:1.25;transition:opacity .2s}
+.srow .v{flex:none;white-space:nowrap;text-align:right;font-weight:700;line-height:1.2;padding:5px 10px;border-radius:10px;background:color-mix(in srgb,var(--blue) 13%,transparent);color:var(--text);transition:opacity .2s}
+.srow.done .k,.srow.done .v{opacity:.45}
+.srow.chg .v{animation:chg .9s ease-out}
+@keyframes chg{0%{background:var(--c1);color:#001018;transform:scale(1.08)}100%{transform:none}}
 .q{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--faint);color:var(--mute);font-size:13px;font-weight:700;line-height:1}
-.qbtn{display:inline-grid;place-items:center;width:44px;height:44px;margin:-11px -8px -11px -4px;vertical-align:middle}
-.grid3 .tile .q{position:absolute;top:10px;right:10px;width:18px;height:18px;font-size:11px}
+.qbtn{flex:none;display:inline-grid;place-items:center;width:40px;height:44px;margin:-8px -9px -8px -6px}
 .dl li b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:3px}
-.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.grid3 .tile{min-height:104px;padding:12px 12px}
-.grid3 .tile .val{font-size:24px}
-.grid3 .tile .val small{display:block;font-size:12.5px;margin:2px 0 0}
-.grid3 .tile .lab{font-size:12px}
-.grid3 .tile .sub{font-size:11.5px}
+.pre{display:grid;gap:9px;font-size:13.5px;color:var(--mute);line-height:1.35}
+.pre div{display:flex;gap:10px;align-items:flex-start}
+.pre b{flex:none;font-size:11px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--text);width:58px;padding-top:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -277,22 +324,52 @@ body{padding-bottom:calc(98px + env(safe-area-inset-bottom))}
 </div>
 
 <div class="wrap l3" id="pgL3" hidden>
-  <div class="l3head"><h1>Lidar setup</h1><span>M400 · Zenmuse L3</span></div>
+  <div class="l3head"><h1>Lidar setup</h1><span class="chip"><i></i>M400 · L3</span></div>
   <div class="jobs" id="l3jobs" role="radiogroup" aria-label="Job"></div>
-  <section class="card">
-    <div class="hrow">
+  <section class="scope">
+    <svg id="scn" viewBox="0 0 350 214" aria-hidden="true">
+      <defs>
+        <linearGradient id="scSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1d3d"/><stop offset="1" stop-color="#060a14"/></linearGradient>
+        <linearGradient id="scFan" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38e1ff" stop-opacity=".5"/><stop offset="1" stop-color="#38e1ff" stop-opacity=".05"/></linearGradient>
+        <radialGradient id="scGlow" cx=".5" cy="1" r=".7"><stop offset="0" stop-color="#0a84ff" stop-opacity=".35"/><stop offset="1" stop-color="#0a84ff" stop-opacity="0"/></radialGradient>
+        <clipPath id="scClip"><rect id="scClipR" x="0" y="0" width="350" height="180"/></clipPath>
+      </defs>
+      <rect width="350" height="214" fill="url(#scSky)"/>
+      <rect width="350" height="214" fill="url(#scGlow)"/>
+      <g stroke="#fff" stroke-opacity=".05"><path d="M0 60h350M0 96h350M0 132h350"/></g>
+      <g id="scnGround"></g>
+      <g id="scnSubj"></g>
+      <polygon id="scnFan" fill="url(#scFan)"/>
+      <path id="scnEdge" fill="none" stroke="#38e1ff" stroke-opacity=".55" stroke-width="1"/>
+      <g clip-path="url(#scClip)"><g id="scnSweep"><line class="sweep" x1="0" y1="0" x2="0" y2="300" stroke="#b9f6ff" stroke-width="1.6" stroke-linecap="round"/></g></g>
+      <g id="scnPts" fill="#b9f6ff"></g>
+      <g id="scnDim" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1" font-family="-apple-system,system-ui,sans-serif"></g>
+      <g id="scnDrone">
+        <path d="M-24-4h48M-24-4v-3M24-4v-3M-7 4-11 10M7 4l4 6" stroke="#dfe7f3" stroke-width="2" stroke-linecap="round" fill="none"/>
+        <ellipse class="prop" cx="-24" cy="-8" rx="12" ry="1.6" fill="#fff" opacity=".8"/><ellipse class="prop" cx="24" cy="-8" rx="12" ry="1.6" fill="#fff" opacity=".8"/>
+        <rect x="-10" y="-6" width="20" height="9" rx="4" fill="#eef3fa"/>
+        <rect x="-5" y="3" width="10" height="7" rx="2" fill="#38e1ff"/><circle cx="0" cy="7" r="1.8" fill="#04121c"/>
+      </g>
+    </svg>
+    <div class="hud">
       <div><div class="lab"><span id="l3hLab">Flight height above ground</span><button class="qbtn" id="l3hQ" aria-label="What is flight height?"><span class="q">?</span></button></div><div class="hval num"><span id="l3h">200</span><small>ft</small></div></div>
       <div class="step"><button id="l3minus" aria-label="Lower">−</button><button id="l3plus" aria-label="Higher">+</button></div>
     </div>
-    <input type="range" id="l3slider" min="0" step="1" aria-label="Flight height">
+    <div class="sld"><input type="range" id="l3slider" min="0" step="1" aria-label="Flight height"></div>
+    <div class="stats" id="l3nums"></div>
+  </section>
+  <section class="card modecard" id="l3mode">
     <div class="seg" id="l3pri"><button data-p="acc">Best accuracy</button><button data-p="det">Most detail</button></div>
-    <button class="srow" id="l3priQ" style="border:0;min-height:44px;padding:6px 2px 0;font-size:14px"><span>What's the difference?</span><span class="q">?</span></button>
-    <div class="hint" id="l3hint" hidden style="margin-top:4px">Trades some accuracy for coverage. If you'll measure from this scan, use Best accuracy.</div>
+    <button class="hint" id="l3priQ"><span id="l3hint"></span><span class="q">?</span></button>
   </section>
   <div id="l3warn"></div>
-  <section class="grid3" id="l3nums"></section>
-  <section class="card list"><div class="sec">Set these in Pilot 2</div><div id="l3rows"></div></section>
-  <div class="foot" id="l3foot">Before takeoff: RTK shows FIX, DJI's CFexpress card in, obstacle sensing on.<br>After landing: wait 60 seconds before powering off or pulling the card.</div>
+  <div class="prog"><h2 id="l3progT">Set these in Pilot 2</h2><span class="cnt num" id="l3cnt"></span><button class="clr" id="l3clr" hidden>Clear</button></div>
+  <div class="pbar" id="l3pbar"><b></b></div>
+  <div id="l3rows" style="display:grid;gap:10px"></div>
+  <section class="card pre">
+    <div><b>Before</b><span>RTK shows FIX, DJI's CFexpress card is in, obstacle sensing is on.</span></div>
+    <div><b>After</b><span>Wait 60 seconds after landing before powering off or pulling the card.</span></div>
+  </section>
 </div>
 
 <nav class="tabs" id="tabs">
@@ -979,39 +1056,93 @@ function l3Plan(jobId, h, pri){
     {label:"Swath", val: Math.round(swath), unit:"ft", sub: j.side!=null? `${Math.round(swath*(1-j.side/100))} ft apart` : "each pass", detail:["Width of ground the lidar covers on each pass.", j.side!=null? `At ${j.side}% side overlap the passes land about ${Math.round(swath*(1-j.side/100))} ft apart.` : "One pass covers this much either side of the line."]},
     {label:"Photo detail", short:"Pixel size", val: gsd<1? gsd.toFixed(2) : gsd.toFixed(1), unit:"in/px", sub: mp100? "12K photos" : "6K photos", detail:["Size of one photo pixel on the ground. Smaller is sharper.", "Pilot 2 calls this Ortho GSD."]}
   ];
-  return {job:j, khz, rateName, ret, scan, warns, rows, nums};
+  return {job:j, khz, rateName, ret, scan, warns, rows, nums, swath, ft2};
 }
 
+const L3_ICON = {
+  struct:'<path d="M4 20V8M10 20V8M16 20V8M22 20V8M2 8h22M2 13h22"/><circle cx="7" cy="5" r="1.6"/><circle cx="13" cy="5" r="1.6"/><circle cx="19" cy="5" r="1.6"/>',
+  terrain:'<path d="M2 20c3-1 5-9 9-9 3 0 4 4 6 4s3-3 5-3 2 5 2 8z"/>',
+  tank:'<path d="M5 20V9c0-2 16-2 16 0v11z"/><path d="M5 9c3 2 13 2 16 0M5 14h16"/>',
+  line:'<path d="M6 21 9 5h8l3 16M7 10h12M4 5h18M9 5l8 5M17 5l-8 5"/>'
+};
+const L3_MODE = {acc:"DJI's tested setup. Use it when you'll measure from the scan.", det:"More points and more angles, slightly less accurate. For scans you mainly look at."};
+let l3Prev = null, l3PrevJob = null;
+function l3Tween(el, to, dec){
+  const from = parseFloat(el.dataset.v); el.dataset.v = to; cancelAnimationFrame(el._r);
+  const put = x => el.textContent = dec? x.toFixed(dec) : Math.round(x);
+  if(isNaN(from) || from===to || matchMedia("(prefers-reduced-motion:reduce)").matches) return put(to);
+  const t0 = performance.now(); const tick = t => { const k = Math.min(1,(t-t0)/220), e = 1-Math.pow(1-k,3); put(from+(to-from)*e); if(k<1) el._r = requestAnimationFrame(tick); }; el._r = requestAnimationFrame(tick);
+}
+function l3Scene(P){
+  const line = L3.job==="line", h = L3.h, G = line? 150 : 180, top = 88;
+  const t = Math.log(h/40)/Math.log(40), dy = (G-30) - t*(G-30-top), fy = dy+10, hw = (G-fy)*Math.tan(rad(40));
+  const sc = Math.max(.24, Math.min(.5, (G-fy)/h)), L = 175-hw, R = 175+hw;
+  $("scnDrone").setAttribute("transform", `translate(175,${dy.toFixed(1)})`);
+  $("scnSweep").setAttribute("transform", `translate(175,${fy.toFixed(1)})`);
+  $("scClipR").setAttribute("height", G);
+  $("scnFan").setAttribute("points", `175,${fy} ${L},${G} ${R},${G}`);
+  $("scnEdge").setAttribute("d", `M${L} ${G}L175 ${fy}L${R} ${G}`);
+  $("scnGround").innerHTML = line? `<path d="M0 ${G-7}Q175 ${G+7} 350 ${G-7}" fill="none" stroke="#dfe7f3" stroke-opacity=".8" stroke-width="1.6"/><path d="M38 ${G-12}V214M22 ${G-5}h32M312 ${G-12}V214M296 ${G-5}h32" stroke="#dfe7f3" stroke-opacity=".45" stroke-width="2.5" stroke-linecap="round" fill="none"/>`
+    : `<rect x="0" y="${G}" width="350" height="${214-G}" fill="#0a1424"/><path d="M0 ${G}h350" stroke="#fff" stroke-opacity=".28"/>`;
+  const st = 'fill="none" stroke="#dfe7f3" stroke-opacity=".85" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"';
+  const subj = { struct:`<path ${st} d="M-36 0V-32M-12 0V-32M12 0V-32M36 0V-32M-42-32H42M-42-18H42"/><g fill="#dfe7f3" fill-opacity=".85"><circle cx="-24" cy="-36" r="4"/><circle cx="0" cy="-36" r="4"/><circle cx="24" cy="-36" r="4"/></g>`,
+    terrain:`<path fill="#dfe7f3" fill-opacity=".16" ${st.replace('fill="none"','')} d="M-110 0Q-70-4-48-26Q-30-44-12-30Q4-18 22-34Q40-48 62-22Q80-2 110 0Z"/>`,
+    tank:`<path fill="#dfe7f3" fill-opacity=".14" ${st.replace('fill="none"','')} d="M-44 0V-46Q0-60 44-46V0Z"/><path ${st} d="M-44-46Q0-36 44-46M-44-23H44"/>`, line:"" }[L3.job];
+  $("scnSubj").innerHTML = subj? `<g transform="translate(175,${G}) scale(${sc.toFixed(3)})">${subj}</g>` : "";
+  const n = Math.max(10, Math.min(60, Math.round(8+20*Math.log10(1+P.ft2)))); let pts = "";
+  for(let i=0;i<n;i++){ const x = L+(R-L)*(i+.5)/n, y = line? G-7+14*(1-Math.pow((x-175)/175,2)) - 7 + ((i*7)%3-1) : G+3+((i*5)%4)*2.2; pts += `<circle class="pt" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.2" style="animation-delay:-${(i*.37%1.8).toFixed(2)}s"/>`; }
+  $("scnPts").innerHTML = pts;
+  const sy = line? G+26 : G+19, tx = 'stroke="none" fill="#fff" font-weight="700"';
+  $("scnDim").innerHTML = `<path d="M${L} ${sy}H${R}M${L} ${sy-4}v8M${R} ${sy-4}v8"/><text x="175" y="${sy+13}" text-anchor="middle" font-size="10.5" ${tx} fill-opacity=".8">${Math.round(P.swath)} ft swath</text>`
+    + `<path d="M22 ${dy}V${G}M18 ${dy}h8M18 ${G}h8" stroke-dasharray="2 3"/>`;
+}
 function renderL3(){
-  const P = l3Plan(L3.job, L3.h, L3.pri), line = L3.job==="line";
-  $("l3jobs").innerHTML = L3_JOBS.map(j=>`<button role="radio" aria-checked="${j.id===L3.job}" data-job="${j.id}" class="${j.id===L3.job?"on":""}">${esc(j.name)}</button>`).join("");
+  const P = l3Plan(L3.job, L3.h, L3.pri), line = L3.job==="line", jobChanged = l3PrevJob!==L3.job;
+  if(jobChanged) $("l3jobs").innerHTML = L3_JOBS.map(j=>`<button role="radio" data-job="${j.id}"><span class="ji"><svg width="22" height="22" viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${L3_ICON[j.id]}</svg></span><span>${esc(j.name).replace(" &amp; "," &amp;<br>")}</span></button>`).join("");
+  document.querySelectorAll("#l3jobs button").forEach(b=>{ const on = b.dataset.job===L3.job; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
   $("l3hLab").textContent = line? "Height above the line" : "Flight height above ground";
-  $("l3h").textContent = L3.h; const sl = $("l3slider"); sl.max = l3Max(); sl.value = L3_H.indexOf(L3.h); sl.setAttribute("aria-valuetext", L3.h+" ft");
-  $("l3pri").hidden = line; $("l3hint").hidden = line || L3.pri!=="det";
+  l3Tween($("l3h"), L3.h, 0);
+  const sl = $("l3slider"); sl.max = l3Max(); sl.value = L3_H.indexOf(L3.h); sl.setAttribute("aria-valuetext", L3.h+" ft"); sl.style.setProperty("--p", (100*sl.value/sl.max)+"%");
+  $("l3mode").hidden = line; $("l3pri").dataset.p = L3.pri; $("l3hint").textContent = L3_MODE[L3.pri];
   document.querySelectorAll("#l3pri button").forEach(b=>b.classList.toggle("on", b.dataset.p===L3.pri));
   $("l3warn").innerHTML = P.warns.map(w=>`<div class="warn" data-l="${w.l}"><i></i><span>${esc(w.t)}</span></div>`).join("");
-  let g = "", h = ""; l3Rows = P.rows;
-  P.rows.forEach((r,i)=>{ if(r.g!==g){ g = r.g; h += `<div class="sec sub">${esc(g)}</div>`; }
-    h += `<button class="srow" data-i="${i}"><span>${esc(r.k)}</span><b class="num">${esc(r.v)}</b><span class="q" aria-label="What is this?">?</span></button>`; });
-  $("l3rows").innerHTML = h;
-  l3Nums = P.nums;
-  $("l3nums").innerHTML = P.nums.map((n,i)=>`<button class="tile" data-l="-1" data-n="${i}"><span class="lab">${n.short||n.label}</span><span class="q">?</span><span class="val num">${n.val}<small>${n.unit}</small></span><span class="sub">${esc(n.sub)}</span></button>`).join("");
+  l3Scene(P);
+
+  l3Nums = P.nums; const box = $("l3nums");
+  if(!box.children.length) box.innerHTML = P.nums.map((n,i)=>`<button data-n="${i}"><div class="sl">${n.short||n.label}</div><div><span class="sv num"></span> <span class="su"></span></div><div class="ss"></div></button>`).join("");
+  P.nums.forEach((n,i)=>{ const b = box.children[i], v = parseFloat(n.val), dec = (String(n.val).split(".")[1]||"").length; l3Tween(b.querySelector(".sv"), v, dec); b.querySelector(".su").textContent = n.unit; b.querySelector(".ss").textContent = n.sub; });
+
+  // checklist: a check only counts while the recommended value is still the one that was checked
+  l3Rows = P.rows; const done = L3.done||{}, isDone = r => done[r.k]===r.v;
+  const groups = []; P.rows.forEach((r,i)=>{ let g = groups[groups.length-1]; if(!g || g.name!==r.g) groups.push(g = {name:r.g, rows:[]}); g.rows.push([r,i]); });
+  const ck = '<span class="ck"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 5.8 10.5 11.5 3.8"/></svg></span>';
+  $("l3rows").innerHTML = groups.map((g,gi)=>{ const d = g.rows.filter(x=>isDone(x[0])).length;
+    return `<section class="card grp${d===g.rows.length?" all":""}"><div class="ghead"><span class="n">${gi+1}</span><b>${esc(g.name)}</b><span>${d}/${g.rows.length}</span></div>`
+      + g.rows.map(([r,i])=>`<div class="srow${isDone(r)?" done":""}${!jobChanged && l3Prev && l3Prev[r.k]!==undefined && l3Prev[r.k]!==r.v?" chg":""}" data-i="${i}" role="checkbox" aria-checked="${isDone(r)}" tabindex="0">${ck}<span class="k">${esc(r.k)}</span><span class="v num">${esc(r.v)}</span><button class="qbtn" data-q aria-label="What is ${esc(r.k)}?"><span class="q">?</span></button></div>`).join("") + `</section>`; }).join("");
+  const nd = P.rows.filter(isDone).length, all = nd===P.rows.length;
+  $("l3progT").textContent = all? "Ready to fly" : "Set these in Pilot 2"; $("l3cnt").textContent = `${nd} of ${P.rows.length}`; $("l3clr").hidden = !nd;
+  $("l3pbar").classList.toggle("full", all); $("l3pbar").firstElementChild.style.width = (100*nd/P.rows.length)+"%";
+  l3Prev = {}; P.rows.forEach(r=>l3Prev[r.k] = r.v); l3PrevJob = L3.job;
 }
 function l3Max(){ return L3.job==="line"? L3_H.indexOf(400) : L3_H.length-1; }
-function l3Set(k,v){ L3[k] = v; if(L3_H.indexOf(L3.h)>l3Max()) L3.h = L3_H[l3Max()]; store.set("l3", L3); renderL3(); }
+function l3Set(k,v){ if(L3[k]===v) return; L3[k] = v; if(k==="job") L3.done = {}; if(L3_H.indexOf(L3.h)>l3Max()) L3.h = L3_H[l3Max()]; store.set("l3", L3); renderL3(); }
 function l3Info(title, big, unit, lines){
   $("tsTitle").textContent = title; $("tsBig").innerHTML = `${esc(String(big))}${unit?`<small>${unit}</small>`:""}`;
   $("tsBadge").hidden = true; $("tsList").innerHTML = lines.map(x=>Array.isArray(x)? `<li><b>${esc(x[0])}</b>${esc(x[1])}</li>` : `<li>${esc(x)}</li>`).join(""); openSheet("tileSheet");
 }
+function l3Toggle(row){ const r = l3Rows[+row.dataset.i]; L3.done = L3.done||{}; if(L3.done[r.k]===r.v) delete L3.done[r.k]; else { L3.done[r.k] = r.v; if(navigator.vibrate) navigator.vibrate(8); } store.set("l3", L3); renderL3(); }
 $("l3jobs").addEventListener("click", e=>{ const b = e.target.closest("button"); if(b) l3Set("job", b.dataset.job); });
 $("l3pri").addEventListener("click", e=>{ const b = e.target.closest("button"); if(b) l3Set("pri", b.dataset.p); });
 $("l3slider").addEventListener("input", e=>l3Set("h", L3_H[+e.target.value]));
 $("l3minus").addEventListener("click", ()=>l3Set("h", L3_H[Math.max(0, L3_H.indexOf(L3.h)-1)]));
 $("l3plus").addEventListener("click", ()=>l3Set("h", L3_H[Math.min(l3Max(), L3_H.indexOf(L3.h)+1)]));
-$("l3rows").addEventListener("click", e=>{ const b = e.target.closest(".srow"); if(!b) return; const r = l3Rows[+b.dataset.i]; l3Info(r.k, r.v, "", [["What it is", L3_WHAT[r.k]||""], ["Why this setting", r.why]]); });
+$("l3rows").addEventListener("click", e=>{ const row = e.target.closest(".srow"); if(!row) return;
+  if(e.target.closest("[data-q]")){ const r = l3Rows[+row.dataset.i]; l3Info(r.k, r.v, "", [["What it is", L3_WHAT[r.k]||""], ["Why this setting", r.why]]); } else l3Toggle(row); });
+$("l3rows").addEventListener("keydown", e=>{ if((e.key===" "||e.key==="Enter") && e.target.classList.contains("srow")){ e.preventDefault(); l3Toggle(e.target); } });
+$("l3clr").addEventListener("click", ()=>{ L3.done = {}; store.set("l3", L3); renderL3(); });
 $("l3hQ").addEventListener("click", ()=>l3Info(L3.job==="line"? "Height above the line" : "Flight height", L3.h, "ft", [["What it is", "How high the drone flies during the scan."], ["How to pick", "Lower gives more points and sharper photos, but takes longer to cover the area. Stay at least 66 ft above the tallest thing you're scanning."]]));
 $("l3priQ").addEventListener("click", ()=>l3Info("Accuracy or detail", L3.pri==="det"? "Most detail" : "Best accuracy", "", [["Best accuracy", "The settings DJI's accuracy numbers are based on. Use it any time you'll measure from the scan or compare it to a model."], ["Most detail", "Packs in more points and scans from more angles, so it shows more of the sides. DJI says it is a little less accurate. Good for a scan you mainly want to look at."]]));
-$("l3nums").addEventListener("click", e=>{ const b = e.target.closest(".tile"); if(!b) return; const n = l3Nums[+b.dataset.n]; l3Info(n.label, n.val, n.unit, n.detail); });
+$("l3nums").addEventListener("click", e=>{ const b = e.target.closest("button"); if(!b) return; const n = l3Nums[+b.dataset.n]; l3Info(n.label, n.val, n.unit, n.detail); });
 
 /* start */
 showTab(store.get("tab","wx")); showTab.ready = true;
