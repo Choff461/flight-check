@@ -59,6 +59,14 @@ const isSnow = c => [71,73,75,77,85,86].includes(c);
 const isFog = c => c===45||c===48;
 
 /* ---------- Data: Open-Meteo ---------- */
+const AHEAD = 24; // hourly samples shown after now
+/* The window is set by the clock, not by how many entries came back: one sample for each of the next 24 whole hours.
+   An hour the source leaves out keeps its place as an empty sample, which the assessment reports as missing data. */
+const emptyHour = t => ({t, temp:null, rh:null, dew:null, precip:0, noPrecip:true, pop:null, snow:0, code:null, cloud:null, cloudLow:null, vis:null, w10:null, w80:null, w120:null, dir:null, dir10:null, gust10:null, isDay:null, cape:null});
+function hourWindow(hours, now){
+  const step = 36e5, by = new Map(hours.map(h=>[h.t,h])), a = hours.length? hours[0].t : now, base = a + Math.floor((now-a)/step)*step;
+  return Array.from({length:AHEAD}, (_,k)=>{ const t = base+(k+1)*step; return by.get(t) || emptyHour(t); });
+}
 async function fetchWeather(lat, lon){
   const hv = "temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,precipitation_probability,snowfall,weather_code,cloud_cover,cloud_cover_low,visibility,wind_speed_10m,wind_speed_80m,wind_speed_120m,wind_direction_80m,wind_direction_10m,wind_gusts_10m,is_day,cape";
   const cv = "temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day";
@@ -80,7 +88,7 @@ async function fetchWeather(lat, lon){
   // keep the wind profile shape from the model but anchor it to the live 10 m wind
   if(C.wind_speed_10m!=null && h0.w10!=null){ const d = C.wind_speed_10m - h0.w10; cur.w10 = C.wind_speed_10m; if(h0.w80!=null || h0.w120!=null){ cur.w80 = Math.max(0,(h0.w80??h0.w10)+d); cur.w120 = Math.max(0,(h0.w120??h0.w80??h0.w10)+d); } }
   const sun = (j.daily.sunrise||[]).map((r,i)=>({rise:r*1000, set:j.daily.sunset[i]*1000}));
-  return { tz:j.timezone, cur, hours:hours.slice(idx+1, idx+25), sun, elev:j.elevation };
+  return { tz:j.timezone, cur, hours:hourWindow(hours, now), sun, elev:j.elevation };
 }
 async function fetchRing(lat, lon, hold, disc){
   const pts = []; for(const r of [hold, disc]) for(let b=0;b<360;b+=45) pts.push(dest(lat,lon,b,r).concat(r));

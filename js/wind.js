@@ -31,14 +31,18 @@ function drawHours(ev, nowEv, stat){
   const nowS = statusOf(nowEv, true), g = nowEv.tiles.find(t=>t.id==="gust").val;
   const cell = (x,l,gust,i)=>{ const mk = !CMP? "" : i===A? "1" : B!==undefined && i===B? "2" : ""; return `<div style="--x:${x}" data-l="${l}" data-i="${i==null? -1 : i}"${mk? ' class="mk"' : !CMP && S.sel===i? ' class="sel"' : ""}><b>${gust}</b><u>${mk}</u></div>`; };
   const hourOf = t => +new Intl.DateTimeFormat("en-US",{hour:"numeric",hourCycle:"h23",timeZone:tz||undefined}).format(t);
-  const mids = H.filter(h=>hourOf(h.t)===0);
   $("tl").style.setProperty("--n", n);
-  $("tlB").innerHTML = cell(0, nowS.wait? -1 : nowS.l, g, null) + H.map((h,i)=>cell(slotOf(h.t), LV[i].l<2&&LV[i].gap? -1 : LV[i].l, LV[i].gust, i)).join("") + mids.map(h=>`<div class="day" style="--x:${slotOf(h.t)}"></div>`).join("");
-  // Labels: now, then round local hours. They have their own row and are kept inside it.
-  const box = $("tlT"), W = box.clientWidth || 320, step = W<620? 6 : 3, tick = [[0,"Now"]].concat(H.filter(h=>hourOf(h.t)%step===0).map(h=>[slotOf(h.t), hourOf(h.t)===0? `<b>${fmtDay(h.t,tz)}</b> 12 AM` : hourName(h.t,tz)]));
-  box.innerHTML = tick.map(k=>`<i style="--x:${k[0]}"></i><span data-x="${k[0]}">${k[1]}</span>`).join("");
-  let edge = -99; const spans = [...box.querySelectorAll("span")], widths = spans.map(e=>e.offsetWidth);
-  spans.forEach((e,i)=>{ const w = widths[i], c = (+e.dataset.x+.5)/n*W, x = Math.max(0, Math.min(W-w, c-w/2)); if(x<edge+8){ e.previousElementSibling.remove(); e.remove(); return; } e.style.left = x+"px"; edge = x+w; });
+  $("tlB").innerHTML = cell(0, nowS.wait? -1 : nowS.l, g, null) + H.map((h,i)=>cell(slotOf(h.t), LV[i].l<2&&LV[i].gap? -1 : LV[i].l, LV[i].gust, i)).join("");
+  // Labels, from the same timestamps as the blocks. Now, the last sample and midnight always win; round hours fill the space left.
+  const box = $("tlT"), W = box.clientWidth || 320, step = W<620? 6 : 3, end = H[H.length-1], mid = H.find(h=>hourOf(h.t)===0);
+  const lab = t => fmtTime(t,tz).replace(":00",""), day = t => `<b>${fmtDay(t,tz)}</b> ${lab(t)}`;
+  const want = [{x:0, h:"Now"}]; if(end) want.push({x:slotOf(end.t), h:lab(end.t), end:true, t:end.t}); if(mid && mid!==end) want.push({x:slotOf(mid.t), h:day(mid.t), mid:true});
+  H.forEach(h=>{ if(h!==end && h!==mid && hourOf(h.t)%step===0) want.push({x:slotOf(h.t), h:lab(h.t)}); });
+  const placed = [], put = k => { box.innerHTML = `<span>${k.h}</span>`; k.w = box.firstChild.offsetWidth; k.l = Math.max(0, Math.min(W-k.w, (k.x+.5)/n*W-k.w/2)); return placed.every(p=>k.l>=p.l+p.w+8 || k.l+k.w+8<=p.l); };
+  want.forEach(k=>{ if(put(k)) placed.push(k); });
+  // No room for midnight means the day has to be said at the end instead
+  const E = placed.find(k=>k.end); if(E && !placed.some(k=>k.mid)){ E.h = day(E.t); for(let i=placed.length-1;i>=0;i--) if(placed[i]===E) placed.splice(i,1); put(E); for(let i=placed.length-1;i>0;i--) if(placed[i].l+placed[i].w+8>E.l) placed.splice(i,1); placed.push(E); }
+  box.innerHTML = placed.sort((p,q)=>p.x-q.x).map(k=>`<i class="${k.mid? "mid" : ""}" style="--x:${k.x}"></i><span data-x="${k.x}"${k.end? ' class="end"' : ""} style="left:${k.l}px">${k.h}</span>`).join("");
 
   const sl = $("tl"), v = isNow? 0 : S.sel+1, txt = `${stamp(S.sel)}: ${stat.title}`;
   sl.setAttribute("aria-valuemin",0); sl.setAttribute("aria-valuemax",H.length); sl.setAttribute("aria-valuenow",v); sl.setAttribute("aria-valuetext", CMP? `Second hour. ${txt}` : txt); sl.setAttribute("aria-label", CMP? "Second hour to compare" : "Forecast hour");
@@ -74,12 +78,13 @@ function drawWind(ev, dock, box){
   const ac = box || {x:.43,y:.2,w:.44,h:.26}, gp = dock==="Dock 3"? [.325,.72] : dock==="Dock 2"? [.315,.72] : [.42,.79];
   put("hotFlight", ac.x+ac.w*.52, ac.y+ac.h*.3, `At ${alt} ft`, SPOT==="flight"); put("hotGround", gp[0], gp[1], `At the ${groundName()}`, SPOT==="ground");
 
-  // Two cards, two numbers each. Where they come from is behind the ? button.
-  const n = (v,l)=>`<span><b class="num">${v==null? "—" : v}</b><small>${v==null? l+" unavailable" : l}</small></span>`;
-  const card = (k,l,name,w,g,gl)=>`<button class="spot" data-spot="${k}" data-l="${l}" aria-pressed="${SPOT===k}"><strong>${name}<em>mph</em></strong><span class="nums">${n(w,"wind")}${n(g,gl)}</span></button>`;
-  const act = document.activeElement, keep = act && act.closest && act.closest("#spots .spot"), k = keep && keep.dataset.spot;
-  $("spots").innerHTML = card("ground", G.l, isDock()? "Dock" : "Launch pad", G.wind, G.gust, "gusts") + card("flight", F.l, `${alt} ft`, F.wind, F.used, F.used==null? "gusts" : F.est? "est. gusts" : "ground gusts");
-  if(k) $("spots").querySelector(`[data-spot=${k}]`).focus({preventScroll:true});
+  // Two cards, one layout: wind, then gusts. Everything else about them is behind the ? button.
+  const n = (l,v)=>`<span><small>${l}</small>${v==null? `<b class="nd">No data</b>` : `<b class="num">${v}<i>mph</i></b>`}</span>`;
+  const card = (k,name,w,g,gl)=>`<button class="spot" data-spot="${k}" aria-pressed="${SPOT===k}"><strong>${name}</strong><span class="nums">${n("Wind",w)}${n(gl,g)}</span></button>`;
+  const act = document.activeElement, keep = act && act.closest && act.closest("#spots .spot"), k = keep && keep.dataset.spot, sp = $("spots");
+  sp.innerHTML = card("ground", `At the ${groundName()}`, G.wind, G.gust, "Gusts") + card("flight", `At ${alt} ft`, F.wind, F.used, F.est && F.used!=null? "Est. gusts" : "Gusts");
+  sp.classList.toggle("long", [G.wind,G.gust,F.wind,F.used].some(v=>v!=null && String(v).length>2)); // 26.9 needs more room than 27
+  if(k) sp.querySelector(`[data-spot=${k}]`).focus({preventScroll:true});
 
   // Compass: the label says where the wind comes from, the arrow where it is going
   const to = R.dir==null? null : R.dir+180, C = $("comp");
@@ -89,11 +94,13 @@ function drawWind(ev, dock, box){
   drawFlow(performance.now());
 }
 function windInfo(){
-  if(!lastEval) return; const {ground:G, flight:F} = lastEval.at, alt = S.set.alt, dir = d => d==null? "Direction unavailable." : `From ${compass(d)} (${r0(d)}°).`, p = x => `<p>${x}</p>`;
-  $("tsTitle").textContent = "Where these winds come from";
-  $("tsBody").innerHTML = `<p class="note">${esc(stamp(S.sel))}</p><h3>${isDock()? "Dock" : "Launch pad"}</h3>${p(`Wind and gusts at 33 ft above ground. ${dir(G.dir)} This is ${S.sel==null? "the weather model's current reading" : "a forecast"}, not a sensor.`)}<h3>${alt} ft above ground</h3>${p(`Wind worked out from the forecast at 33, 262 and 394 ft. ${dir(F.dir)}`)}${p(F.used==null? "No gust data for this hour." : F.est? "There is no gust forecast this high, so the gust is an estimate: 1.2 times the wind." : "There is no gust forecast this high. The ground gust is stronger than the estimate, so the app uses the ground gust.")}${p("Change the height in Limits.")}<h3>Arrows</h3>${p("They point where the wind is going, looking north. They aren't to scale.")}<h3>Source</h3>${p("Open-Meteo.")}`;
+  if(!lastEval) return; const {ground:G, flight:F} = lastEval.at, alt = S.set.alt, dir = d => d==null? "Direction unavailable." : `Wind from ${compass(d)} (${r0(d)}°).`, p = x => `<p>${x}</p>`, T = id => lastEval.tiles.find(t=>t.id===id);
+  const go = t => `<button class="it" data-why="${t.id}"><span>${t.label}<small>How it was checked against the ${esc(drone().name)}'s limits</small></span><b class="badge" data-l="${t.l}">${t.l<0? "Can't be checked" : t.l===0? "Within limits" : LNAME[t.l]}</b></button>`;
+  $("tsTitle").textContent = "Wind by height";
+  $("tsBody").innerHTML = `<p class="note">${esc(stamp(S.sel))}</p><div class="lst">${go(T("wind"))}${go(T("gust"))}</div><h3>At the ${groundName()}</h3>${p(`33 ft above ground. ${dir(G.dir)} This is ${S.sel==null? "the weather model's current reading" : "a forecast"}, not a sensor.`)}<h3>At ${alt} ft</h3>${p(`${alt} ft above ground, worked out from the forecast at 33, 262 and 394 ft. ${dir(F.dir)} Change the height in Limits.`)}${p(F.used==null? "No gust data for this hour." : F.est? "There is no gust forecast this high, so the gust is an estimate: 1.2 times the wind." : "There is no gust forecast this high. The ground gust is stronger than the estimate this hour, so the gust shown is the ground gust.")}<h3>Arrows and source</h3>${p("Arrows point where the wind is going, looking north. They aren't to scale. Forecast from Open-Meteo.")}`;
   openSheet("tileSheet");
 }
+$("tsBody").addEventListener("click", e=>{ const b = e.target.closest("[data-why]"); if(b && lastEval) explain(lastEval.tiles.find(t=>t.id===b.dataset.why)); });
 $("windQ").addEventListener("click", windInfo);
 $("windc").addEventListener("click", e=>{ const b = e.target.closest("[data-spot]"); if(b){ SPOT = b.dataset.spot; store.set("spot", SPOT); if(S.wx) render(false); } });
 
@@ -114,7 +121,7 @@ function drawFlow(t){
 }
 
 /* ---------- Compare two hours ---------- */
-function cmpShell(){ const on = !!CMP; $("cmp").hidden = !on; $("spots").hidden = on; $("windQ").hidden = on; $("pgWx").classList.toggle("comparing", on); $("cmpGo").innerHTML = on? "Done comparing" : ic("clock")+"Compare hours"; }
+function cmpShell(){ const on = !!CMP; $("cmp").hidden = !on; $("byH").hidden = on; $("windQ").hidden = on; $("pgWx").classList.toggle("comparing", on); $("cmpGo").innerHTML = on? "Done comparing" : ic("clock")+"Compare hours"; }
 function startCompare(){ if(!S.wx) return; CMP = {a:S.sel, b:undefined}; cmpShell(); draw(false); $("cmp").focus({preventScroll:true}); if(innerWidth<900) $("cmp").style.scrollMarginTop = $("hours").offsetHeight+78+"px"; $("cmp").scrollIntoView({block:innerWidth<900? "start" : "nearest", behavior:"instant"}); }
 function endCompare(quiet){ if(!CMP) return; if(!quiet) S.sel = CMP.a; CMP = null; cmpShell(); if(!quiet){ render(false); $("cmpGo").focus({preventScroll:true}); } }
 

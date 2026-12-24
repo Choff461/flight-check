@@ -10,12 +10,13 @@ const STALE_MIN = 30;
 
 /* The next stretch of forecast the existing assessment calls good, with nothing missing. */
 function improveAt(from){ for(let i=from;i<LV.length;i++) if(LV[i].l<2 && !LV[i].gap) return i; return -1; }
+const lastHour = () => { const t = S.wx.hours[S.wx.hours.length-1].t; return `${fmtDay(t,S.wx.tz)} ${hourName(t,S.wx.tz)}`; };
 function windowAfter(from, badNow){
   const H = S.wx.hours, tz = S.wx.tz, good = i => LV[i].l<2 && !LV[i].gap;
-  if(badNow){ const a = improveAt(from); if(a<0) return "No improvement in the next 24 hours of forecast."; let b = a; while(b<H.length && good(b)) b++;
-    return `<b>Improves about ${dayHour(H[a].t,tz)}</b>${b<H.length? `, and stays good until about ${dayHour(H[b].t,tz)}.` : " and stays good through the end of the forecast."}`; }
+  if(badNow){ const a = improveAt(from); if(a<0) return `No improvement through ${lastHour()}, the last hour shown.`; let b = a; while(b<H.length && good(b)) b++;
+    return `<b>Improves about ${dayHour(H[a].t,tz)}</b>${b<H.length? `, and stays good until about ${dayHour(H[b].t,tz)}.` : ` and stays good through ${lastHour()}, the last hour shown.`}`; }
   let b = from; while(b<H.length && good(b)) b++;
-  if(b>=H.length) return "<b>Good through the end of the 24-hour forecast.</b>";
+  if(b>=H.length) return `<b>Good through ${lastHour()}</b>, the last hour shown.`;
   return LV[b].l>=2? `<b>Good until about ${dayHour(H[b].t,tz)}</b>, then ${LNAME[LV[b].l].toLowerCase()}.` : `Data is missing from about ${dayHour(H[b].t,tz)}.`;
 }
 /* One place turns an evaluation into a status, so the decision, the timeline and the comparison can't disagree.
@@ -57,8 +58,8 @@ function draw(full){
     ${ev.tip? `<p class="note">${ev.tip}</p>` : ""}
     <div class="win">${ic("clock")}<span><span class="num">${when}</span> · ${windowAfter(from, ev.level>=2)}</span></div>`;
 
-  // Cards
-  $("grid").innerHTML = ev.tiles.map(t=>`<button class="card tile" data-l="${t.l}" data-id="${t.id}" aria-label="${t.label}: ${t.val} ${t.unit}. ${esc(t.sub)}. Why this result?">${ic(t.id)}<span class="lab">${t.label}</span><span class="q" aria-hidden="true">?</span><span class="val num">${t.val}${t.unit?`<small>${t.unit}</small>`:""}</span><span class="sub">${esc(t.sub||"")}</span></button>`).join("");
+  // Cards. Wind and gusts live in Wind by height, under the picture.
+  $("grid").innerHTML = ev.tiles.filter(t=>t.id!=="wind" && t.id!=="gust").map(t=>`<button class="card tile" data-l="${t.l}" data-id="${t.id}" aria-label="${t.label}: ${t.val} ${t.unit}. ${esc(t.sub)}. Why this result?">${ic(t.id)}<span class="lab">${t.label}</span><span class="q" aria-hidden="true">?</span><span class="val num">${t.val}${t.unit?`<small>${t.unit}</small>`:""}</span><span class="sub">${esc(t.sub||"")}</span></button>`).join("");
 
   // Hours, scene and comparison all read this same evaluation
   const nowEv = isNow? ev : evaluate(S.wx.cur, true);
