@@ -21,7 +21,7 @@ function closeSheets(){ const on = document.querySelectorAll(".sheet.on"); on.fo
 $("scrim").addEventListener("click", closeSheets);
 document.addEventListener("click", e=>{ if(e.target.closest("[data-close]")) closeSheets(); });
 document.addEventListener("keydown", e=>{
-  if(e.key==="Escape") closeSheets();
+  if(e.key==="Escape"){ if(document.querySelector(".sheet.on")) closeSheets(); else if(CMP && !$("pgWx").hidden) endCompare(); }
   if(e.key==="Tab"){ const s = document.querySelector(".sheet.on"); if(!s) return; const f = [...s.querySelectorAll("button,input,select,a[href]")].filter(x=>x.offsetParent); if(!f.length) return;
     if(e.shiftKey && document.activeElement===f[0]){ e.preventDefault(); f[f.length-1].focus(); } else if(!e.shiftKey && document.activeElement===f[f.length-1]){ e.preventDefault(); f[0].focus(); } }
 });

@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=4">
 <link rel="icon" type="image/png" href="icon-192.png?v=3">
 <link rel="apple-touch-icon" href="icon-180.png?v=3">
-<link rel="stylesheet" href="css/app.css?v=2026-12-24.2">
+<link rel="stylesheet" href="css/app.css?v=2026-12-24.3">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -75,17 +75,25 @@
     <span class="upd" id="upd"></span>
   </div>
   <div class="wx-top">
-    <section class="scene" id="wxScene" aria-label="Aircraft and wind at flight height">
-      <div class="fit"><div class="lay" id="wxBg"></div><canvas id="wxCv" aria-hidden="true"></canvas><div class="lay" id="wxAc"></div></div>
-      <div class="glass sc-title"><b id="scName"></b><small id="scDock"></small></div>
-      <div class="glass sc-wind" id="scWind"></div>
-      <div class="glass sc-note" id="scNote"></div>
+    <section class="card windc" id="windc" aria-label="Wind at the dock and in flight">
+      <div class="scene" id="wxScene">
+        <div class="fit"><div class="lay" id="wxBg"></div><canvas id="wxCv" aria-hidden="true"></canvas><div class="lay" id="wxAc"></div></div>
+        <div class="glass sc-title"><b id="scName"></b><small id="scDock"></small></div>
+        <div class="fit hots">
+          <button class="pinb up" data-spot="flight" id="hotFlight"><i></i><u></u><span></span></button>
+          <button class="pinb dn" data-spot="ground" id="hotGround"><i></i><u></u><span></span></button>
+        </div>
+        <div class="comp" id="comp" role="img"></div>
+      </div>
+      <div id="spots"></div>
+      <section class="cmp" id="cmp" tabindex="-1" aria-label="Compare hours" hidden></section>
+      <button class="btn2 cmp-go" id="cmpGo"></button>
     </section>
     <section class="card dec" id="verdict" data-l="-1" aria-live="polite"></section>
   </div>
-  <section class="card hours">
-    <div class="hours-h"><span><b>Hourly forecast</b><span id="tlLabel"></span></span><span id="tlRight">Gusts, mph</span></div>
-    <div class="bars" id="bars" role="slider" tabindex="0" aria-label="Forecast hour"></div>
+  <section class="card hours" id="hours">
+    <div class="hours-h"><h2>Hourly forecast</h2><p id="tlWhen" class="num"></p><button class="btn2" id="nowBtn">Now</button></div>
+    <div class="tl" id="tl" role="slider" tabindex="0" aria-label="Forecast hour"><div class="tl-b" id="tlB"></div><div class="tl-t" id="tlT" aria-hidden="true"></div></div>
     <div class="key"><span><i style="background:var(--ok-fill)"></i>Good</span><span><i style="background:var(--emg-fill)"></i>Emergency only</span><span><i style="background:var(--stop-fill)"></i>Do not fly</span><span><i style="background:repeating-linear-gradient(135deg,var(--gap) 0 2px,transparent 2px 4px)"></i>Data missing</span></div>
   </section>
   <section class="grid" id="grid" aria-label="Conditions"></section>
@@ -160,18 +168,19 @@
 </div>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="assets/scenes/scenes.js?v=2026-12-24.2"></script>
-<script src="js/weather-core.js?v=2026-12-24.2"></script>
-<script src="js/lidar-core.js?v=2026-12-24.2"></script>
-<script src="js/route-core.js?v=2026-12-24.2"></script>
-<script src="js/ui.js?v=2026-12-24.2"></script>
-<script src="js/weather.js?v=2026-12-24.2"></script>
-<script src="js/lidar.js?v=2026-12-24.2"></script>
-<script src="js/routes.js?v=2026-12-24.2"></script>
+<script src="assets/scenes/scenes.js?v=2026-12-24.3"></script>
+<script src="js/weather-core.js?v=2026-12-24.3"></script>
+<script src="js/lidar-core.js?v=2026-12-24.3"></script>
+<script src="js/route-core.js?v=2026-12-24.3"></script>
+<script src="js/ui.js?v=2026-12-24.3"></script>
+<script src="js/weather.js?v=2026-12-24.3"></script>
+<script src="js/wind.js?v=2026-12-24.3"></script>
+<script src="js/lidar.js?v=2026-12-24.3"></script>
+<script src="js/routes.js?v=2026-12-24.3"></script>
 <script>
 /* self-update: phones hold on to the old page, so check for a newer build and load it.
    Every script and stylesheet above carries this same build number. tools/set-build.py changes them together. */
-const BUILD = "2026-12-24.2";
+const BUILD = "2026-12-24.3";
 function checkUpdate(){
   fetch("./index.html?t="+Date.now(), {cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m = t.match(/const BUILD = "([^"]+)"/); if(!m || m[1]===BUILD) return;

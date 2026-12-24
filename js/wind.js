@@ -1,0 +1,140 @@
+"use strict";
+/* Weather tab: hour timeline, dock and flight-height wind, and the two-hour comparison.
+   Every status and reading comes from evaluate() in weather-core.js. Nothing here judges the weather. */
+
+/* ---------- Time ---------- */
+let CMP = null;                      // {a, b}: hour indexes, null = now. b is undefined until a second hour is picked
+let SPOT = store.get("spot","flight")==="ground"? "ground" : "flight";
+const HOUR = 36e5;
+const at = i => i==null? S.wx.cur : S.wx.hours[i];
+const stamp = i => { const s = at(i), tz = S.wx.tz; return `${i==null? "Now, " : ""}${fmtDay(s.t,tz)} ${fmtTime(s.t,tz)}`; };
+const badge = st => `<span class="stt" data-l="${st.l}">${ic(st.wait? "load" : LICON[st.l], st.wait? "spin" : "")}${st.title}</span>`;
+
+/* New data can start an hour later than the old. Keep the same clock hours selected, not the same positions. */
+function keepHours(w){
+  const old = S.wx, move = i => { if(i==null || !old) return i==null? null : -1; const t = old.hours[i].t; return w.hours.findIndex(h=>h.t===t); };
+  if(old && S.sel!=null){ const n = move(S.sel); if(n<0){ S.sel = null; if(!CMP) toast("That hour has passed. Showing now."); } else S.sel = n; }
+  if(CMP){ const a = move(CMP.a), b = CMP.b===undefined? undefined : move(CMP.b); if(a===-1 || b===-1){ CMP = null; S.sel = null; cmpShell(); toast("One of those hours has passed, so the comparison closed."); } else CMP = {a, b}; }
+  S.wx = w;
+}
+function pickHour(i){                 // -1 = now
+  if(!S.wx) return; const n = S.wx.hours.length, v = i<0? null : Math.min(n-1, i);
+  if(CMP){ if(CMP.b===undefined && v===CMP.a) return; if(CMP.b===v) return; CMP.b = v; } else if(v===S.sel) return;
+  S.sel = v; render(false);
+}
+
+/* ---------- Timeline ---------- */
+/* Slots are whole hours since the block holding "now", taken from each timestamp, so blocks and labels share one scale. */
+const slotOf = t => Math.round((t - S.wx.hours[0].t)/HOUR) + 1;
+function drawHours(ev, nowEv, stat){
+  const H = S.wx.hours, tz = S.wx.tz, n = H.length? slotOf(H[H.length-1].t)+1 : 1, isNow = S.sel==null, A = CMP && CMP.a, B = CMP && CMP.b;
+  const nowS = statusOf(nowEv, true), g = nowEv.tiles.find(t=>t.id==="gust").val;
+  const cell = (x,l,gust,i)=>{ const mk = !CMP? "" : i===A? "1" : B!==undefined && i===B? "2" : ""; return `<div style="--x:${x}" data-l="${l}" data-i="${i==null? -1 : i}"${mk? ' class="mk"' : !CMP && S.sel===i? ' class="sel"' : ""}><b>${gust}</b><u>${mk}</u></div>`; };
+  const hourOf = t => +new Intl.DateTimeFormat("en-US",{hour:"numeric",hourCycle:"h23",timeZone:tz||undefined}).format(t);
+  const mids = H.filter(h=>hourOf(h.t)===0);
+  $("tl").style.setProperty("--n", n);
+  $("tlB").innerHTML = cell(0, nowS.wait? -1 : nowS.l, g, null) + H.map((h,i)=>cell(slotOf(h.t), LV[i].l<2&&LV[i].gap? -1 : LV[i].l, LV[i].gust, i)).join("") + mids.map(h=>`<div class="day" style="--x:${slotOf(h.t)}"></div>`).join("");
+  // Labels: now, then round local hours. They have their own row and are kept inside it.
+  const box = $("tlT"), W = box.clientWidth || 320, step = W<620? 6 : 3, tick = [[0,"Now"]].concat(H.filter(h=>hourOf(h.t)%step===0).map(h=>[slotOf(h.t), hourOf(h.t)===0? `<b>${fmtDay(h.t,tz)}</b> 12 AM` : hourName(h.t,tz)]));
+  box.innerHTML = tick.map(k=>`<i style="--x:${k[0]}"></i><span data-x="${k[0]}">${k[1]}</span>`).join("");
+  let edge = -99; const spans = [...box.querySelectorAll("span")], widths = spans.map(e=>e.offsetWidth);
+  spans.forEach((e,i)=>{ const w = widths[i], c = (+e.dataset.x+.5)/n*W, x = Math.max(0, Math.min(W-w, c-w/2)); if(x<edge+8){ e.previousElementSibling.remove(); e.remove(); return; } e.style.left = x+"px"; edge = x+w; });
+
+  const sl = $("tl"), v = isNow? 0 : S.sel+1, txt = `${stamp(S.sel)}: ${stat.title}`;
+  sl.setAttribute("aria-valuemin",0); sl.setAttribute("aria-valuemax",H.length); sl.setAttribute("aria-valuenow",v); sl.setAttribute("aria-valuetext", CMP? `Second hour. ${txt}` : txt); sl.setAttribute("aria-label", CMP? "Second hour to compare" : "Forecast hour");
+  $("tlWhen").innerHTML = CMP && B===undefined? `${esc(stamp(A))} pinned. Pick a second hour.` : `<span>${CMP? "Hour 2: " : ""}${esc(stamp(S.sel))}</span>${badge(stat)}`;
+  $("nowBtn").disabled = isNow && (!CMP || B!==undefined || A==null);
+}
+{ const tl = $("tl"); let p = null;   // p: the finger or mouse in progress
+  const pick = x => { if(!S.wx) return; const r = $("tlB").getBoundingClientRect(), H = S.wx.hours, n = slotOf(H[H.length-1].t)+1, slot = Math.max(0, Math.min(n-1, Math.floor((x-r.left)/r.width*n)));
+    if(!slot) return pickHour(-1); let best = 0; H.forEach((h,i)=>{ if(Math.abs(slotOf(h.t)-slot)<Math.abs(slotOf(H[best].t)-slot)) best = i; }); pickHour(best); };
+  // Touch waits to see which way the finger goes: sideways scrubs, up or down scrolls the page and changes nothing.
+  tl.addEventListener("pointerdown", e=>{ if(e.button) return; p = {id:e.pointerId, x:e.clientX, y:e.clientY, on:e.pointerType==="mouse"}; if(p.on){ tl.setPointerCapture(p.id); pick(e.clientX); } });
+  tl.addEventListener("pointermove", e=>{ if(!p || e.pointerId!==p.id) return; if(!p.on && Math.abs(e.clientX-p.x)>6 && Math.abs(e.clientX-p.x)>Math.abs(e.clientY-p.y)){ p.on = true; try{ tl.setPointerCapture(p.id); }catch(_){} } if(p.on) pick(e.clientX); });
+  tl.addEventListener("pointerup", e=>{ if(p && !p.on && Math.hypot(e.clientX-p.x, e.clientY-p.y)<10) pick(e.clientX); p = null; });
+  tl.addEventListener("pointercancel", ()=>{ p = null; });
+  tl.addEventListener("keydown", e=>{ if(!S.wx) return; const c = S.sel==null? -1 : S.sel, k = {ArrowRight:c+1, ArrowUp:c+1, ArrowLeft:c-1, ArrowDown:c-1, Home:-1, End:999, PageUp:c+6, PageDown:c-6}[e.key]; if(k!==undefined){ e.preventDefault(); pickHour(Math.max(-1,k)); } });
+  $("nowBtn").addEventListener("click", ()=>pickHour(-1));
+  let w0 = 0; new ResizeObserver(()=>{ const w = tl.clientWidth; if(w && w!==w0){ w0 = w; if(S.wx) render(false); } }).observe(tl);
+}
+
+/* ---------- Dock and flight height ---------- */
+const isDock = () => (DRONES.find(x=>x.id===S.droneId)||{tag:""}).tag.startsWith("Dock");
+const groundName = () => isDock()? "dock" : "launch pad";
+const fromTxt = d => d==null? "Direction unavailable" : `From ${compass(d)}`;
+let FLOW = null;
+function drawWind(ev, dock, box){
+  const R = ev.at[SPOT], G = ev.at.ground, F = ev.at.flight, alt = S.set.alt, s = snap();
+  // Hotspots sit on the picture, so they follow it at any size
+  const put = (id, x, y, text, on) => { const b = $(id); b.style.left = x*100+"%"; b.style.top = y*100+"%"; b.lastElementChild.textContent = text; b.setAttribute("aria-pressed", on);
+    // Keep the label inside the visible picture on any screen
+    const sc = $("wxScene").getBoundingClientRect(), o = b.getBoundingClientRect(), sp = b.lastElementChild, w = sp.offsetWidth, px = o.left-sc.left, py = o.top-sc.top; if(!sc.width) return;
+    sp.style.left = Math.max(6-px, Math.min(sc.width-6-w-px, id==="hotFlight"? -34 : -50))+"px";
+    if(id==="hotFlight") sp.style.bottom = Math.min(32, py-50)+"px"; else sp.style.top = Math.min(22, sc.height-50-py)+"px"; };
+  const ac = box || {x:.43,y:.2,w:.44,h:.26}, gp = dock==="Dock 3"? [.325,.72] : dock==="Dock 2"? [.315,.72] : [.42,.79];
+  put("hotFlight", ac.x+ac.w*.52, ac.y+ac.h*.3, `At ${alt} ft`, SPOT==="flight"); put("hotGround", gp[0], gp[1], `At the ${groundName()}`, SPOT==="ground");
+
+  const num = (v,u)=> v==null? `<b class="na">Unavailable</b>` : `<b class="num">${v}<i>${u}</i></b>`;
+  const card = (k,l,name,what,v)=>`<button class="spot" data-spot="${k}" data-l="${l}" aria-pressed="${SPOT===k}"><strong>${name}</strong><small>${what}</small>${num(v,"mph")}</button>`;
+  const row = (k,v,note)=>`<div><dt>${k}</dt><dd>${v}${note? `<small>${note}</small>` : ""}</dd></div>`;
+  const src = S.sel==null? "Weather model, current conditions" : "Weather model forecast", dirRow = d => row("Direction", d==null? "Unavailable" : `From ${compass(d)} (${r0(d)}°)`, d==null? "" : SPOT==="flight"? "Direction at 262 ft" : "Direction at 33 ft");
+  const more = SPOT==="ground"
+    ? row("Sustained wind", G.wind==null? "Unavailable" : G.wind+" mph", "") + dirRow(G.dir) + row("Height", "33 ft above ground", "The lowest level the forecast has") + row("Source", src, "Open-Meteo. No dock sensor is connected.")
+    : dirRow(F.dir) + row(`Gusts at ${alt} ft`, "Not in the forecast", F.used==null? "" : F.est? `The assessment estimates ${F.used} mph` : `The assessment uses the ${F.used} mph ground gust`) + row("Ground gusts", G.gust==null? "Unavailable" : G.gust+" mph", "At 33 ft, not at flight height") + row("Height", `${alt} ft above ground`, "Set in Limits") + row("Source", src, alt<=33? "Open-Meteo, at 33 ft" : "Open-Meteo, worked out from its 33, 262 and 394 ft winds");
+  const act = document.activeElement, keep = act && act.closest && act.closest("#spots .spot"), k = keep && keep.dataset.spot;
+  $("spots").innerHTML = `<div class="spots">${card("ground", G.l, isDock()? "Dock" : "Launch pad", "Ground gusts", G.gust)}${card("flight", F.l, "Flight height", "Sustained wind", F.wind)}</div><dl class="more" aria-live="off">${more}</dl><p>${R.dir==null? "No wind direction for this hour, so no arrows are drawn." : R.mph==null? "No wind speed at this height, so no arrows are drawn." : "Arrows show the direction the wind is going, looking north. They aren't to scale."}</p>`;
+  if(k) $("spots").querySelector(`[data-spot=${k}]`).focus({preventScroll:true});
+
+  // Compass: the label says where the wind comes from, the arrow where it is going
+  const to = R.dir==null? null : R.dir+180, C = $("comp");
+  C.innerHTML = `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2"><circle cx="32" cy="32" r="29"/><path d="M57 32h-5M12 32H7M32 57v-5" opacity=".6"/><text x="32" y="17" text-anchor="middle" fill="currentColor" stroke="none" font-size="13" font-weight="700">N</text>${to==null? '<path d="M25 34h14" stroke-width="3"/>' : `<g transform="rotate(${to} 32 34)" style="stroke:var(--flow);fill:var(--flow)"><path d="M32 47V27" stroke-width="3.500" stroke-linecap="round"/><path d="M32 20l-6 9.500h12z" stroke-linejoin="round"/></g>`}</svg>${R.dir==null? "No data" : fromTxt(R.dir)}`;
+  C.setAttribute("aria-label", R.dir==null? "Wind direction unavailable" : `Wind ${fromTxt(R.dir).toLowerCase()} at ${SPOT==="flight"? "flight height" : "ground level"}, blowing toward ${compass(to)}`); C.dataset.to = to==null? "" : ((to%360)+360)%360;
+  FLOW = R.dir==null || R.mph==null? null : {to:rad(to), mph:R.mph, gust:SPOT==="ground"? (G.gmph??R.mph) : R.mph*1.2, cx:SPOT==="flight"? ac.x+ac.w*.4 : gp[0]+.13, cy:SPOT==="flight"? ac.y+ac.h*.72 : gp[1]-.04, r:SPOT==="flight"? .29 : .23, gap:SPOT==="flight"? .06 : .045};
+  drawFlow(performance.now());
+}
+$("windc").addEventListener("click", e=>{ const b = e.target.closest("[data-spot]"); if(b){ SPOT = b.dataset.spot; store.set("spot", SPOT); if(S.wx) render(false); } });
+
+/* Schematic arrows for the active spot. They hold still, arrowheads and all, when motion is off. */
+function drawFlow(t){
+  const c = fitCanvas($("wxCv")); if(!c || !FLOW) return; const {g,w,h} = c, col = css("--flow"), f = FLOW;
+  const ux = Math.sin(f.to), uy = -Math.cos(f.to)*.4, len = Math.hypot(ux,uy), px = -uy/len, py = ux/len; // screen direction and its normal
+  const half = w*f.r, wob = Math.min(1, Math.max(0,(f.gust-f.mph)/20))*h*.03 + h*.01, sp = f.mph/27;
+  g.lineCap = "round"; g.lineJoin = "round";
+  for(let i=0;i<5;i++){
+    const off = (i-2)*h*f.gap, ph = i*1.7, L = half*(.74+.26*Math.cos(i*2.1)), P = u => { const a = u*L, b = off + Math.sin(u*3.4+ph)*wob*(1+.5*Math.sin(i)); return [w*f.cx+ux*a+px*b, h*f.cy+uy*a+py*b]; };
+    g.beginPath(); for(let k=0;k<=40;k++){ const q = P(k/20-1); k? g.lineTo(q[0],q[1]) : g.moveTo(q[0],q[1]); }
+    const a = P(-1), z = P(1), gr = g.createLinearGradient(a[0],a[1],z[0],z[1]); gr.addColorStop(0, hexA(col,0)); gr.addColorStop(.35, hexA(col,.6)); gr.addColorStop(1, hexA(col,.95));
+    g.strokeStyle = gr; g.lineWidth = i%2? 1.8 : 2.6; g.stroke();
+    if(!reduced.matches){ const u = ((t*.00028*(.35+sp)+i*.37)%1)*2-1; g.beginPath(); for(let k=0;k<=6;k++){ const q = P(Math.min(1,u+k*.025)); k? g.lineTo(q[0],q[1]) : g.moveTo(q[0],q[1]); } g.strokeStyle = hexA(col, .95*(1-u*u)); g.lineWidth = 4; g.stroke(); }
+    const y = P(.94), an = Math.atan2(z[1]-y[1], z[0]-y[0]); g.beginPath(); g.moveTo(z[0]-Math.cos(an-.5)*11, z[1]-Math.sin(an-.5)*11); g.lineTo(z[0],z[1]); g.lineTo(z[0]-Math.cos(an+.5)*11, z[1]-Math.sin(an+.5)*11); g.strokeStyle = col; g.lineWidth = 2.6; g.stroke();
+  }
+}
+
+/* ---------- Compare two hours ---------- */
+function cmpShell(){ const on = !!CMP; $("cmp").hidden = !on; $("spots").hidden = on; $("pgWx").classList.toggle("comparing", on); $("cmpGo").innerHTML = on? "Done comparing" : ic("clock")+"Compare hours"; }
+function startCompare(){ if(!S.wx) return; CMP = {a:S.sel, b:undefined}; cmpShell(); render(false); $("cmp").focus({preventScroll:true}); if(innerWidth<900) $("cmp").style.scrollMarginTop = $("hours").offsetHeight+78+"px"; $("cmp").scrollIntoView({block:innerWidth<900? "start" : "nearest", behavior:reduced.matches? "auto" : "smooth"}); }
+function endCompare(quiet){ if(!CMP) return; if(!quiet) S.sel = CMP.a; CMP = null; cmpShell(); if(!quiet){ render(false); $("cmpGo").focus({preventScroll:true}); } }
+
+/* The same measurement, height and reference at both hours. Differences use the numbers on screen, so they always add up. */
+function comparePair(ea, eb){
+  const alt = S.set.alt, L = [["Ground gusts","33 ft above ground",ea.at.ground.gust,eb.at.ground.gust,ea.at.ground.gmph-eb.at.ground.gmph],["Ground wind","Sustained, 33 ft above ground",ea.at.ground.wind,eb.at.ground.wind,ea.at.ground.mph-eb.at.ground.mph],[`Wind at ${alt} ft`,"Sustained, above ground",ea.at.flight.wind,eb.at.flight.wind,ea.at.flight.mph-eb.at.flight.mph]]
+    .map(([name,ref,a,b,raw])=>({name, ref, a, b, raw:Math.abs(raw), d: a==null||b==null? null : Math.round((b-a)*100)/100}));
+  // Mark one biggest change. When two look the same on screen, the unrounded forecast decides.
+  const best = L.filter(x=>x.d!=null && Math.abs(x.d)>=1).sort((p,q)=>Math.abs(q.d)-Math.abs(p.d) || q.raw-p.raw)[0]; if(best && L.filter(x=>x.d!=null).length>1) best.big = true;
+  return L;
+}
+function drawCompare(ev, stat){
+  const {a, b} = CMP, ea = evaluate(at(a), a==null), sa = statusOf(ea, a==null), why = (e,st)=> e.reasons.length? e.reasons[0].title : st.l===-1? `${listAnd(e.gaps.map(t=>t.label))} can't be checked` : `Everything is inside the ${drone().name}'s limits`;
+  const box = (n,i,e,st)=>`<div class="when" data-n="${n}"><b><em>${n}</em>${esc(stamp(i))}</b>${badge(st)}<p>${esc(why(e,st))}</p></div>`;
+  let h = `<div class="cmp-h"><h3>Compare hours</h3></div>`;
+  const nx = ea.level>=2? improveAt(a==null? 0 : a) : -1, jump = nx>=0 && b!==nx? `<button class="btn" data-act="next">Compare with ${esc(stamp(nx))}, the next improvement</button>` : "";
+  if(b===undefined) h += `<div class="two">${box(1,a,ea,sa)}<div class="when ask"><b><em>2</em>Second hour</b>Tap or drag the forecast bar to pick it.</div></div>${jump}`;
+  else if(a===b) h += `<div class="two">${box(1,a,ea,sa)}${box(2,b,ev,stat)}</div><p class="note">Both are the same hour. Pick a different one on the forecast bar.</p>${jump}`;
+  else { const P = comparePair(ea, ev);
+    h += `<div class="two">${box(1,a,ea,sa)}${box(2,b,ev,stat)}</div><div class="ccs">` + P.map(x=>{ if(x.d==null){ const m = [x.a==null&&stamp(a), x.b==null&&stamp(b)].filter(Boolean); return `<div class="cc na"><span>${x.name}<small>${x.ref}</small></span><span class="v">Can't compare. No data for ${esc(listAnd(m))}.</span></div>`; }
+      const w = x.d===0? "Same" : `${x.d<0? "▼" : "▲"} ${Math.abs(x.d)} mph`; return `<div class="cc${x.big? " big" : ""}" data-m="${x.name}"><span>${x.name}<small>${x.ref}</small></span><span class="v num">${x.a}<i aria-label="to">→</i>${x.b}<small>mph</small></span><span class="d num">${w}<small>${x.d===0? "No change" : (x.d<0? "Lower" : "Higher")+(x.big? ", biggest change" : "")}</small></span></div>`; }).join("") + `</div>${jump}`; }
+  const act = document.activeElement, k = act && act.closest && act.closest("#cmp [data-act]"), name = k && k.dataset.act; $("cmp").innerHTML = h; if(name){ const f = $("cmp").querySelector(`[data-act=${name}]`); (f||$("cmp")).focus({preventScroll:true}); }
+}
+$("cmpGo").addEventListener("click", ()=>CMP? endCompare() : startCompare());
+$("cmp").addEventListener("click", e=>{ const b = e.target.closest("[data-act]"); if(b){ const a = CMP.a; pickHour(improveAt(a==null? 0 : a)); } });
+cmpShell();

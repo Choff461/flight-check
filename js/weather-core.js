@@ -60,7 +60,7 @@ const isFog = c => c===45||c===48;
 
 /* ---------- Data: Open-Meteo ---------- */
 async function fetchWeather(lat, lon){
-  const hv = "temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,precipitation_probability,snowfall,weather_code,cloud_cover,cloud_cover_low,visibility,wind_speed_10m,wind_speed_80m,wind_speed_120m,wind_direction_80m,wind_gusts_10m,is_day,cape";
+  const hv = "temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,precipitation_probability,snowfall,weather_code,cloud_cover,cloud_cover_low,visibility,wind_speed_10m,wind_speed_80m,wind_speed_120m,wind_direction_80m,wind_direction_10m,wind_gusts_10m,is_day,cape";
   const cv = "temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day";
   const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=${cv}&hourly=${hv}&daily=sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&timezone=auto&forecast_days=3&past_hours=1`;
   const j = await getJSON(u);
@@ -70,13 +70,13 @@ async function fetchWeather(lat, lon){
       precip:H.precipitation[i]||0, noPrecip:H.precipitation[i]==null, pop:H.precipitation_probability? H.precipitation_probability[i] : null, snow:H.snowfall[i]||0,
       code:H.weather_code[i], cloud:H.cloud_cover[i], cloudLow:H.cloud_cover_low[i],
       vis:H.visibility[i]==null? null : H.visibility[i]/MI, w10:H.wind_speed_10m[i], w80:H.wind_speed_80m[i], w120:H.wind_speed_120m[i],
-      dir:H.wind_direction_80m[i], gust10:H.wind_gusts_10m[i], isDay:H.is_day[i], cape:H.cape? H.cape[i] : null });
+      dir:H.wind_direction_80m[i], dir10:H.wind_direction_10m? H.wind_direction_10m[i] : null, gust10:H.wind_gusts_10m[i], isDay:H.is_day[i], cape:H.cape? H.cape[i] : null });
   }
   const C = j.current, now = C.time*1000;
   let idx = 0; for(let i=0;i<n;i++){ if(hours[i].t <= now) idx = i; }
   const h0 = hours[idx];
   const cur = Object.assign({}, h0, { t:now, temp:C.temperature_2m, rh:C.relative_humidity_2m, dew:C.dew_point_2m, precip:C.precipitation||0, noPrecip:C.precipitation==null, snow:C.snowfall||0,
-    code:C.weather_code, cloud:C.cloud_cover, gust10:C.wind_gusts_10m, isDay:C.is_day, dir: h0.dir!=null? h0.dir : C.wind_direction_10m, live:true });
+    code:C.weather_code, cloud:C.cloud_cover, gust10:C.wind_gusts_10m, dir10:C.wind_direction_10m, isDay:C.is_day, dir: h0.dir!=null? h0.dir : C.wind_direction_10m, live:true });
   // keep the wind profile shape from the model but anchor it to the live 10 m wind
   if(C.wind_speed_10m!=null && h0.w10!=null){ const d = C.wind_speed_10m - h0.w10; cur.w10 = C.wind_speed_10m; if(h0.w80!=null || h0.w120!=null){ cur.w80 = Math.max(0,(h0.w80??h0.w10)+d); cur.w120 = Math.max(0,(h0.w120??h0.w80??h0.w10)+d); } }
   const sun = (j.daily.sunrise||[]).map((r,i)=>({rise:r*1000, set:j.daily.sunset[i]*1000}));
@@ -279,7 +279,8 @@ function evaluate(s, isNow){
   const hasGust = s.gust10!=null || wa0!=null, ga = Math.max(s.gust10??0, wa*1.2), from = s.dir==null? "" : compass(s.dir);
   const windInputs = [I("Wind at 33 ft", mph(s.w10), model), I("Wind at 262 ft", mph(s.w80), model), I("Wind at 394 ft", mph(s.w120), model), I(`Wind at ${st.alt} ft`, mph(wa0), "Worked out between those heights"), I("Direction", s.dir==null? null : `From the ${from} (${r0(s.dir)}°)`, "At 262 ft")];
   { const p = pct(wa,d.wind); const l = seal(p>=1?3 : p>=.85?2 : p>=.7?1 : 0, windMiss); const v = near(wa,[d.wind]), vt = near(wa,[d.wind]);
-    add("wind","Wind", wa0==null? "—" : v, wa0==null? "" : "mph", wa0==null? "No wind data" : `${from? "From "+from : "Direction unknown"} at ${st.alt} ft`, l,
+    const none = wa0==null || (l<0 && windMiss.length>0);
+    add("wind","Wind", none? "—" : v, none? "" : "mph", wa0==null? "No wind data" : windMiss.length? "Only 33 ft wind available" : `${from? "From "+from : "Direction unknown"} at ${st.alt} ft`, l,
       l===3? `Wind ${vt} mph is ${atOver(wa,d.wind)} the ${d.wind} mph rating` : l===2? `Wind ${vt} mph is close to the ${d.wind} mph rating` : `Wind ${vt} mph is building toward the ${d.wind} mph rating`,
       "The drone may not hold position or make it back upwind. Expect fast battery drain and keep the return leg downwind.",
       [`${d.name} limit in flight: ${d.wind} mph.`],
@@ -299,7 +300,11 @@ function evaluate(s, isNow){
       {why: !hasGust? "No gust or wind data came back for this hour." : (ground? `The ground gust of ${num(g10)} mph sets this result: it is ${num(pg*100)}% of the ${d.windTL} mph takeoff and landing limit.` : `${num(ga)} mph at ${st.alt} ft is ${num(p*100)}% of the ${d.name}'s ${d.wind} mph limit.`) + (est? ` There is no gust forecast at ${st.alt} ft, so the app uses 1.2 times the wind there.` : ` The ground gust is higher than 1.2 times the wind at ${st.alt} ft, so the app uses it.`),
        inputs:[I("Gusts at ground (33 ft)", mph(s.gust10), model), I(`Wind at ${st.alt} ft`, mph(wa0), "Worked out from the wind profile"), I(`Gusts at ${st.alt} ft`, hasGust? mph(ga) : null, est? "Estimate: wind × 1.2" : "Ground gust")], miss,
        rules:[R(`Do not fly from ${num(d.wind*1.3)} mph at height (130%)`, p>=1.3), R(`Emergency only at ${d.wind} mph or more at height`, p>=1), R(`Heads up from ${num(d.wind*.85)} mph at height (85%)`, p>=.85), R(`Do not fly from ${num(d.windTL*1.25)} mph at ground (125%)`, pg>=1.25), R(`Emergency only at ${d.windTL} mph or more at ground`, pg>=1), R(`Heads up from ${num(d.windTL*.85)} mph at ground (85%)`, pg>=.85)]});
-    tiles[tiles.length-1].ground = ground; }
+    Object.assign(tiles[tiles.length-1], {ground, est, gl: s.gust10==null? -1 : lg, gshow: s.gust10==null? null : gg}); }
+  // The readings by height, for the scene and the hour comparison. Same values and levels as the cards above; null means the source has none.
+  const gT = tiles[1], wT = tiles[0];
+  const at = {ground:{ft:33, wind:s.w10==null? null : near(s.w10,[]), gust:gT.gshow, l:gT.gl, dir:s.dir10==null? null : s.dir10, mph:s.w10, gmph:s.gust10},
+    flight:{ft:st.alt, wind:windMiss.length? null : wT.val, l:windMiss.length? -1 : wT.l, dir:s.dir==null? null : s.dir, mph:windMiss.length? null : wa0, used:hasGust? gT.val : null, est:gT.est}};
   // Temperature
   { const T = s.temp; let l = 0, title = ""; const tv = near(T,[d.tmin,d.tmax]), tt = near(T,[d.tmin,d.tmax]);
     if(T==null) l = -1;
@@ -415,6 +420,6 @@ function evaluate(s, isNow){
   const level = Math.max(0, ...tiles.map(t=>t.l), ...notes.map(n=>n.l));
   const reasons = tiles.filter(t=>t.l>0).map(t=>({id:t.id,l:t.l,title:t.title,risk:t.risk})).concat(notes).sort((a,b)=>b.l-a.l);
   const shown = tiles.filter(t=>!HIDE.has(t.id));
-  return {tiles:shown, level, reasons, tip, air:T("air"), gaps:shown.filter(t=>t.l<0), wind:wa0==null? null : {mph:wa, gust:ga, dir:s.dir, alt:st.alt}};
+  return {tiles:shown, level, reasons, tip, at, air:T("air"), gaps:shown.filter(t=>t.l<0), wind:wa0==null? null : {mph:wa, gust:ga, dir:s.dir, alt:st.alt}};
 }
 const HIDE = new Set(["sun","air","kp","sats"]);

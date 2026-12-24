@@ -9,13 +9,20 @@ const hourName = (t, tz) => fmtTime(t, tz, {minute:undefined});
 const STALE_MIN = 30;
 
 /* The next stretch of forecast the existing assessment calls good, with nothing missing. */
+function improveAt(from){ for(let i=from;i<LV.length;i++) if(LV[i].l<2 && !LV[i].gap) return i; return -1; }
 function windowAfter(from, badNow){
   const H = S.wx.hours, tz = S.wx.tz, good = i => LV[i].l<2 && !LV[i].gap;
-  if(badNow){ let a = from; while(a<H.length && !good(a)) a++; if(a>=H.length) return "No improvement in the next 24 hours of forecast."; let b = a; while(b<H.length && good(b)) b++;
+  if(badNow){ const a = improveAt(from); if(a<0) return "No improvement in the next 24 hours of forecast."; let b = a; while(b<H.length && good(b)) b++;
     return `<b>Improves about ${dayHour(H[a].t,tz)}</b>${b<H.length? `, and stays good until about ${dayHour(H[b].t,tz)}.` : " and stays good through the end of the forecast."}`; }
-  let b = from; while(b<H.length && LV[b].l<2 && !LV[b].gap) b++;
+  let b = from; while(b<H.length && good(b)) b++;
   if(b>=H.length) return "<b>Good through the end of the 24-hour forecast.</b>";
   return LV[b].l>=2? `<b>Good until about ${dayHour(H[b].t,tz)}</b>, then ${LNAME[LV[b].l].toLowerCase()}.` : `Data is missing from about ${dayHour(H[b].t,tz)}.`;
+}
+/* One place turns an evaluation into a status, so the decision, the timeline and the comparison can't disagree.
+   The level is evaluate()'s. Missing inputs change the words, never the level. */
+function statusOf(ev, isNow){
+  const gap = ev.gaps.length>0, wait = gap && isNow && S.busy && ev.level<2, l = ev.level<2 && gap? -1 : ev.level;
+  return {gap, wait, l, title: wait? "Checking…" : l===-1? "Data incomplete" : l===3? "Do not fly" : l===2? "Emergency only" : "Good to fly"};
 }
 const dayHour = (t, tz) => (fmtDay(t,tz)===fmtDay(S.wx.cur.t,tz)? "" : fmtDay(t,tz)+" ") + hourName(t,tz);
 
@@ -28,13 +35,12 @@ function render(full){
   const d = drone(), tz = S.wx.tz, s = snap(), isNow = S.sel==null, ev = evaluate(s, isNow); lastEval = ev;
   if(full!==false || !LV.length) LV = S.wx.hours.map(h=>{ const e = evaluate(h,false); return {l:e.level, gap:e.gaps.length>0, gust:e.wind? e.tiles.find(t=>t.id==="gust").val : "—"}; });
 
-  // Decision. The status is evaluate()'s level. Missing inputs change the words, never the level.
-  const drv = ev.reasons[0], gap = ev.gaps.length>0, wait = gap && isNow && S.busy && ev.level<2, state = ev.level<2 && gap? -1 : ev.level;
-  const title = wait? "Checking…" : state===-1? "Data incomplete" : ev.level===3? "Do not fly" : ev.level===2? "Emergency only" : "Good to fly";
+  // Decision
+  const drv = ev.reasons[0], stat = statusOf(ev, isNow), {gap, wait, title} = stat, state = stat.l;
   const sub = wait? "Waiting for nearby storm reports" : state===-1? `${listAnd(ev.gaps.map(t=>t.label))} can't be checked` : ev.level===0? `Everything is inside the ${d.name}'s limits` : drv? `${PART[drv.id]||drv.title} ${ev.level<2? "is worth watching" : "driving status"}` : "";
   const when = isNow? `Now, ${fmtTime(s.t,tz)}` : `${fmtDay(s.t,tz)} ${fmtTime(s.t,tz)}`;
   const T = id => ev.tiles.find(t=>t.id===id);
-  const read = t => { const long = String(t.val).length>5 && !t.unit; return `<div><b class="num${/^[\d~—+.,−-]+$/.test(t.val)? "" : " txt"}">${t.val}</b>${t.unit?`<i>${t.unit}</i>`:""}<span>${t.label}${t.id==="wind"||t.id==="gust"&&!t.ground? ` at ${S.set.alt} ft` : t.id==="gust"? ` at ${S.set.alt} ft; ${t.sub}` : t.id==="temp"? " at ground" : ""}</span></div>`; };
+  const read = t => { const long = String(t.val).length>5 && !t.unit; return `<div><b class="num${/^[\d~—+.,−-]+$/.test(t.val)? "" : " txt"}">${t.val}</b>${t.unit?`<i>${t.unit}</i>`:""}<span>${t.label}${t.id==="wind"? ` at ${S.set.alt} ft` : t.id==="gust"? (t.val==="—"? "" : t.est? ` at ${S.set.alt} ft, estimated${t.ground? `; ${t.sub}` : ""}` : " at ground") : t.id==="temp"? " at ground" : ""}</span></div>`; };
   const lead = drv && T(drv.id) || (state===-1? ev.gaps[0] : T("gust")), mate = T(MATE[lead.id]||"wind");
   const items = ev.reasons.slice(0,6).map(r=>`<li data-l="${r.l}"><span>${esc(r.title)}${r.l===2 && r.risk? `<small>${esc(r.risk)}</small>` : ""}</span></li>`)
     .concat(state===-1 && !wait || (gap&&!wait)? ev.gaps.map(t=>`<li data-l="-1"><span>${t.label}: ${esc(t.calc.why)}</span></li>`) : []);
@@ -49,20 +55,16 @@ function render(full){
   // Cards
   $("grid").innerHTML = ev.tiles.map(t=>`<button class="card tile" data-l="${t.l}" data-id="${t.id}" aria-label="${t.label}: ${t.val} ${t.unit}. ${esc(t.sub)}. Why this result?">${ic(t.id)}<span class="lab">${t.label}</span><span class="q" aria-hidden="true">?</span><span class="val num">${t.val}${t.unit?`<small>${t.unit}</small>`:""}</span><span class="sub">${esc(t.sub||"")}</span></button>`).join("");
 
-  // Hours: the first cell is now, the rest are the forecast
-  const H = S.wx.hours, bars = $("bars"), nowEv = isNow? ev : evaluate(S.wx.cur, true), cell = (l,g,gu,t,sel,tk)=>`<div data-l="${l<2&&g? -1 : l}" class="${sel?"sel ":""}${tk?"tk":""}"><b class="num">${gu}</b><u></u><em>${t}</em></div>`;
-  bars.innerHTML = cell(nowEv.level, nowEv.gaps.length>0, T("gust")? nowEv.tiles.find(t=>t.id==="gust").val : "—", "Now", isNow, true) + H.map((h,i)=>cell(LV[i].l, LV[i].gap, LV[i].gust, fmtHour(h.t,tz), S.sel===i, i%6===5)).join("");
-  bars.setAttribute("aria-valuemin",0); bars.setAttribute("aria-valuemax",H.length); bars.setAttribute("aria-valuenow", isNow? 0 : S.sel+1); bars.setAttribute("aria-valuetext", `${when}: ${title}`);
-  $("tlLabel").textContent = isNow? "Next 24 hours. Drag to look ahead." : when; $("tlRight").textContent = `Gusts at ${S.set.alt} ft, mph`;
+  // Hours, scene and comparison all read this same evaluation
+  const nowEv = isNow? ev : evaluate(S.wx.cur, true);
+  drawHours(ev, nowEv, stat);
 
   // Scene
   const base = DRONES.find(x=>x.id===d.id), dock = base.tag.startsWith("Dock")? base.tag : "";
   $("scName").textContent = d.name; $("scDock").textContent = dock? "with "+dock : base.tag==="Indoor"? "Built for indoor flights" : "Field launch";
   picture($("wxBg"), "wx-bg-"+(dock==="Dock 3"? "dock3" : dock==="Dock 2"? "dock2" : "field"), "bg");
   const box = window.SCENES && SCENES.wx.ac[d.id]; if(box) picture($("wxAc"), "ac-"+d.id, "ac", `left:${box.x*100}%;top:${box.y*100}%;width:${box.w*100}%;height:${box.h*100}%`);
-  $("scWind").innerHTML = ev.wind? `${ic("wind")}<span><small>Wind at ${S.set.alt} ft</small><b class="num">${T("wind").val} mph</b><small>${s.dir==null? "Direction missing" : "From "+compass(s.dir)}</small></span>` : `${ic("gap")}<span><b>No wind data</b></span>`;
-  $("scNote").textContent = ev.wind && s.dir!=null? "Looking north. Lines follow the wind." : "Wind direction isn't available, so no wind is drawn.";
-  FLOW = ev.wind && s.dir!=null? {to:rad(s.dir+180), mph:ev.wind.mph, gust:ev.wind.gust} : null; drawFlow(performance.now());
+  drawWind(ev, dock, box); if(CMP) drawCompare(ev, stat);
 
   const mins = (Date.now()-S.loadedAt)/60e3, u = $("upd"), old = mins>STALE_MIN; u.classList.toggle("stale", old); u.textContent = `Updated ${fmtTime(S.loadedAt)}${old? `, ${r0(mins)} min old` : ""}`;
   $("locName").textContent = S.loc.name || `${S.loc.lat.toFixed(3)}, ${S.loc.lon.toFixed(3)}`;
@@ -88,32 +90,6 @@ function explain(t){
 $("grid").addEventListener("click", e=>{ const b = e.target.closest(".tile"); if(b && lastEval){ const t = lastEval.tiles.find(x=>x.id===b.dataset.id); if(t) explain(t); } });
 $("foot").addEventListener("click", e=>{ if(e.target.closest("#airBtn") && lastEval) explain(Object.assign({}, lastEval.air, {label:"Airspace"})); });
 
-/* Hour strip: drag, tap or arrow keys */
-{ const bars = $("bars"); let drag = false;
-  const set = i => { const n = S.wx.hours.length; i = Math.max(0, Math.min(n, i)); const v = i===0? null : i-1; if(v!==S.sel){ S.sel = v; render(false); } };
-  const at = e => { if(!S.wx) return; const r = bars.getBoundingClientRect(); set(Math.floor((e.clientX-r.left)/r.width*(S.wx.hours.length+1))); };
-  bars.addEventListener("pointerdown", e=>{ drag = true; try{ bars.setPointerCapture(e.pointerId); }catch(_){} at(e); });
-  bars.addEventListener("pointermove", e=>{ if(drag) at(e); });
-  const end = ()=>{ drag = false; }; bars.addEventListener("pointerup", end); bars.addEventListener("pointercancel", end);
-  bars.addEventListener("keydown", e=>{ if(!S.wx) return; const c = S.sel==null? 0 : S.sel+1, k = {ArrowRight:c+1, ArrowUp:c+1, ArrowLeft:c-1, ArrowDown:c-1, Home:0, End:99, PageUp:c+6, PageDown:c-6}[e.key]; if(k!==undefined){ e.preventDefault(); set(k); } });
-}
-
-/* ---------- Wind overlay. Direction and speed are the evaluated wind; the camera looks north. ---------- */
-let FLOW = null;
-function drawFlow(t){
-  const c = fitCanvas($("wxCv")); if(!c || !FLOW) return; const {g,w,h} = c, col = css("--flow");
-  const ux = Math.sin(FLOW.to), uy = -Math.cos(FLOW.to)*.3, len = Math.hypot(ux,uy), px = -uy/len, py = ux/len; // screen direction and its normal
-  const half = w*.3, cx = w*.5, cy = h*.4, wob = Math.min(1, Math.max(0,(FLOW.gust-FLOW.mph)/20))*h*.03 + h*.012, sp = FLOW.mph/27;
-  g.lineCap = "round"; g.lineJoin = "round";
-  for(let i=0;i<6;i++){
-    const off = (i-2.5)*h*.062, ph = i*1.7, L = half*(.72+.28*Math.cos(i*2.1)), P = u => { const a = u*L, b = off + Math.sin(u*3.4+ph)*wob*(1+.5*Math.sin(i)); return [cx+ux*a+px*b, cy+uy*a+py*b]; };
-    g.beginPath(); for(let k=0;k<=40;k++){ const q = P(k/20-1); k? g.lineTo(q[0],q[1]) : g.moveTo(q[0],q[1]); }
-    const a = P(-1), z = P(1), gr = g.createLinearGradient(a[0],a[1],z[0],z[1]); gr.addColorStop(0, hexA(col,0)); gr.addColorStop(.35, hexA(col,.55)); gr.addColorStop(1, hexA(col,.95));
-    g.strokeStyle = gr; g.lineWidth = i%2? 1.6 : 2.4; g.stroke();
-    if(!reduced.matches){ const u = ((t*.00028*(.35+sp)+i*.37)%1)*2-1; g.beginPath(); for(let k=0;k<=6;k++){ const q = P(Math.min(1,u+k*.025)); k? g.lineTo(q[0],q[1]) : g.moveTo(q[0],q[1]); } g.strokeStyle = hexA(col, .95*(1-u*u)); g.lineWidth = 4; g.stroke(); }
-    const y = P(.95), an = Math.atan2(z[1]-y[1], z[0]-y[0]); g.beginPath(); g.moveTo(z[0]-Math.cos(an-.5)*10, z[1]-Math.sin(an-.5)*10); g.lineTo(z[0],z[1]); g.lineTo(z[0]-Math.cos(an+.5)*10, z[1]-Math.sin(an+.5)*10); g.strokeStyle = col; g.lineWidth = 2.2; g.stroke();
-  }
-}
 function sceneSetup(){ loop($("wxCv"), drawFlow); loop($("l3Cv"), drawScan); onTheme.push(()=>{ drawFlow(performance.now()); drawScan(performance.now()); }); }
 
 /* aircraft */
@@ -186,9 +162,9 @@ let loadSeq = 0;
 function refreshRing(){ const L = S.loc; if(!L) return; fetchRing(L.lat, L.lon, S.set.hold, S.set.disc).then(r=>{ if(S.loc===L){ S.ring = r; render(); } }).catch(()=>{}); }
 async function loadAll(fresh){
   const L = S.loc; if(!L) return; const seq = ++loadSeq;
-  if(fresh){ S.wx = S.ring = S.nws = S.air = null; verdictWait("Checking…","Loading live conditions","load"); $("grid").innerHTML = ""; $("locName").textContent = L.name || "Locating…"; }
+  if(fresh){ endCompare(true); S.wx = S.ring = S.nws = S.air = null; verdictWait("Checking…","Loading live conditions","load"); $("grid").innerHTML = ""; $("locName").textContent = L.name || "Locating…"; }
   const live = ()=> seq===loadSeq && S.loc===L; S.busy = true;
-  fetchWeather(L.lat, L.lon).then(w=>{ if(!live()) return; S.wx = w; S.loadedAt = Date.now(); if(S.sel!=null && S.sel>=w.hours.length) S.sel = null; render(); })
+  fetchWeather(L.lat, L.lon).then(w=>{ if(!live()) return; keepHours(w); S.loadedAt = Date.now(); render(); })
     .catch(()=>{ if(!live()) return; if(!S.wx) verdictWait("No connection","Couldn't load live weather.","gap"); else { toast("Couldn't refresh. Showing the last update."); render(); } });
   const a = fetchRing(L.lat, L.lon, S.set.hold, S.set.disc).then(r=>{ if(live()){ S.ring = r; render(); } }).catch(()=>{});
   const b = fetchNWS(L.lat, L.lon).then(n=>{ if(live()){ S.nws = n; render(); } return n; }).catch(()=>null);
