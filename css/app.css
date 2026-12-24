@@ -138,6 +138,7 @@ select option{background:var(--card);color:var(--ink)}
 .foot{font-size:13.5px;line-height:1.6;color:var(--mute);padding:6px 2px 4px;text-align:center}
 .foot nav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:8px}.foot nav a,.foot nav button{text-decoration:none}
 
+#pgWx{overflow-anchor:none}
 /* wind card: scene, readings, comparison */
 .windc{display:flex;flex-direction:column;overflow:hidden;min-width:0}
 .windc .scene{border:0;border-radius:0;flex:none}
@@ -295,7 +296,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 @media (max-width:559px){
   #pgWx .pick:has(select) .ic:not(.cv),#locBtn .cv{display:none}#pgWx .pick select{padding:0 28px 0 12px}#pgWx .pick:has(select) .cv{right:9px}#pgWx .head .pk{grid-template-columns:minmax(0,1fr) 160px 48px}
   .sc-title{padding:6px 10px;left:8px;top:8px}#wxScene .sc-title b{font-size:15px}.pinb span{font-size:15px;padding:0 11px}
-  .comparing .hours{position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:9}.comparing .key{display:none}.cmp{scroll-margin-top:270px}
+  .comparing .hours{position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:9}.comparing .key{display:none}.comparing .hours-h p{min-height:54px;align-content:start}.cmp{scroll-margin-top:270px}
   #l3Scene .sc-title{padding:5px 10px;left:8px;top:8px}#l3Scene .sc-title b,#l3Scene .sc-title small{display:inline;font-size:13px}#l3Scene .sc-title b{margin-right:7px}
   .stat .q{display:none}
   .tile{padding:12px 11px 13px;gap:3px 8px}.tile .lab{font-size:14.5px;white-space:nowrap}.tile>.ic{width:22px;height:22px}.tile .q{width:22px;height:22px}

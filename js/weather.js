@@ -30,8 +30,13 @@ function verdictWait(title, sub, icon){
   const v = $("verdict"); v.dataset.l = -1;
   v.innerHTML = `<div class="dec-h">${ic(icon, icon==="load"? "spin" : "")}<div><h2>${title}</h2><p>${sub}</p></div></div>${icon==="load"? "" : '<button class="btn" id="retry">Try again</button>'}`;
 }
+/* The status card above changes height from hour to hour. Hold the bar (or the open comparison) still on screen while it does. */
 function render(full){
-  if(!S.wx) return;
+  if(!S.wx) return; const hold = CMP? $("cmp") : $("tl"), y0 = scrollY>0 && !$("pgWx").hidden? hold.getBoundingClientRect().top : null;
+  draw(full);
+  if(y0!=null && hold.isConnected && !hold.hidden){ const d = hold.getBoundingClientRect().top - y0; if(Math.abs(d)>.5) window.scrollBy({top:d, behavior:"instant"}); }
+}
+function draw(full){
   const d = drone(), tz = S.wx.tz, s = snap(), isNow = S.sel==null, ev = evaluate(s, isNow); lastEval = ev;
   if(full!==false || !LV.length) LV = S.wx.hours.map(h=>{ const e = evaluate(h,false); return {l:e.level, gap:e.gaps.length>0, gust:e.wind? e.tiles.find(t=>t.id==="gust").val : "—"}; });
 

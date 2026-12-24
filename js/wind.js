@@ -112,7 +112,7 @@ function drawFlow(t){
 
 /* ---------- Compare two hours ---------- */
 function cmpShell(){ const on = !!CMP; $("cmp").hidden = !on; $("spots").hidden = on; $("pgWx").classList.toggle("comparing", on); $("cmpGo").innerHTML = on? "Done comparing" : ic("clock")+"Compare hours"; }
-function startCompare(){ if(!S.wx) return; CMP = {a:S.sel, b:undefined}; cmpShell(); render(false); $("cmp").focus({preventScroll:true}); if(innerWidth<900) $("cmp").style.scrollMarginTop = $("hours").offsetHeight+78+"px"; $("cmp").scrollIntoView({block:innerWidth<900? "start" : "nearest", behavior:reduced.matches? "auto" : "smooth"}); }
+function startCompare(){ if(!S.wx) return; CMP = {a:S.sel, b:undefined}; cmpShell(); draw(false); $("cmp").focus({preventScroll:true}); if(innerWidth<900) $("cmp").style.scrollMarginTop = $("hours").offsetHeight+78+"px"; $("cmp").scrollIntoView({block:innerWidth<900? "start" : "nearest", behavior:"instant"}); }
 function endCompare(quiet){ if(!CMP) return; if(!quiet) S.sel = CMP.a; CMP = null; cmpShell(); if(!quiet){ render(false); $("cmpGo").focus({preventScroll:true}); } }
 
 /* The same measurement, height and reference at both hours. Differences use the numbers on screen, so they always add up. */
