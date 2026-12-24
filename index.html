@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=4">
 <link rel="icon" type="image/png" href="icon-192.png?v=3">
 <link rel="apple-touch-icon" href="icon-180.png?v=3">
-<link rel="stylesheet" href="css/app.css?v=2026-12-24.9">
+<link rel="stylesheet" href="css/app.css?v=2026-12-24.10">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -168,19 +168,19 @@
 </div>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="assets/scenes/scenes.js?v=2026-12-24.9"></script>
-<script src="js/weather-core.js?v=2026-12-24.9"></script>
-<script src="js/lidar-core.js?v=2026-12-24.9"></script>
-<script src="js/route-core.js?v=2026-12-24.9"></script>
-<script src="js/ui.js?v=2026-12-24.9"></script>
-<script src="js/weather.js?v=2026-12-24.9"></script>
-<script src="js/wind.js?v=2026-12-24.9"></script>
-<script src="js/lidar.js?v=2026-12-24.9"></script>
-<script src="js/routes.js?v=2026-12-24.9"></script>
+<script src="assets/scenes/scenes.js?v=2026-12-24.10"></script>
+<script src="js/weather-core.js?v=2026-12-24.10"></script>
+<script src="js/lidar-core.js?v=2026-12-24.10"></script>
+<script src="js/route-core.js?v=2026-12-24.10"></script>
+<script src="js/ui.js?v=2026-12-24.10"></script>
+<script src="js/weather.js?v=2026-12-24.10"></script>
+<script src="js/wind.js?v=2026-12-24.10"></script>
+<script src="js/lidar.js?v=2026-12-24.10"></script>
+<script src="js/routes.js?v=2026-12-24.10"></script>
 <script>
 /* self-update: phones hold on to the old page, so check for a newer build and load it.
    Every script and stylesheet above carries this same build number. tools/set-build.py changes them together. */
-const BUILD = "2026-12-24.9";
+const BUILD = "2026-12-24.10";
 function checkUpdate(){
   fetch("./index.html?t="+Date.now(), {cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m = t.match(/const BUILD = "([^"]+)"/); if(!m || m[1]===BUILD) return;

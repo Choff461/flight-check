@@ -112,7 +112,7 @@ function airInfo(t){
     $("tsBody").innerHTML = `<div class="res"><b>${t.val}</b></div>${t.detail.length? `<ul class="why airw">${A.items.slice().sort((a,b)=>b.l-a.l).map(i=>`<li data-l="${i.l}"><span>${esc(i.t)}</span></li>`).join("")}</ul>` : ""}<h3>Check yourself</h3>
       ${row(false,"NOTAMs",ids.length? `Not part of this check. Search for ${esc(listAnd(ids))}, the closest public airports.` : "Not part of this check. Search for the airports closest to you.",`<a class="btn2" href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">Check NOTAMs</a>`)}
       ${A.tfr.ok? "" : row(false,"Temporary flight restrictions","The FAA list isn't available in the app right now. Look for your area on the FAA site.",`<a class="btn2" href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">Check TFRs</a>`)}
-      <h3>Checked by the app</h3>${A.groups.filter((g,i)=>i<3 || g[1]).map(([n,ok],i)=>row(ok,n, !ok? "FAA data didn't load, so this wasn't fully checked." : (A.items.length? "Checked. Anything found is listed above." : "None found at this spot.")+(i===3? ` FAA list from ${tfrWhen(A.tfr.at)}. It updates once a day, so newer ones won't show.` : ""))).join("")}`; }
+      <h3>Checked by the app</h3>${A.groups.filter((g,i)=>i<3 || g[1]).map(([n,ok],i)=>row(ok,n, !ok? "FAA data didn't load, so this wasn't fully checked." : (A.items.length? "Checked. Anything found is listed above." : "None found at this spot.")+(i===3? ` FAA list from ${tfrWhen(A.tfr.at)}. It updates once a day, so newer ones won't show.${A.tfr.wide? ` It also has ${A.tfr.wide} nationwide notices that aren't tied to a spot.` : ""}` : ""))).join("")}`; }
   openSheet("tileSheet");
 }
 
