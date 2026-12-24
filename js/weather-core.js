@@ -135,6 +135,24 @@ async function faa(layer, lat, lon, mi, geom, where, max){
   return (j.features||[]).map(f=>({a:f.attributes||{}, inside: geom && f.geometry && f.geometry.rings ? pip(lon,lat,f.geometry.rings) : !mi}));
 }
 const pick = (a, keys) => { for(const k of keys){ for(const n in a){ if(n.toLowerCase()===k && a[n]!=null && String(a[n]).trim()!=="") return String(a[n]).trim(); } } return ""; };
+/* Temporary flight restrictions. The FAA site can't be read from another web page, so the app reads a copy of the FAA list, with its shapes, kept on this repo's faa-data branch.
+   No copy, or an old one, counts as not checked. */
+const TFR_URL = "https://raw.githubusercontent.com/Choff461/flight-check/faa-data/tfr.json", TFR_MAX_MIN = 90, TFR_NEAR = 5;
+function shapeMiles(lat, lon, polys){ // 0 inside, otherwise miles to the nearest edge
+  if(polys.some(rings=>pip(lon, lat, rings))) return 0;
+  const kx = 69.172*Math.cos(lat*Math.PI/180), ky = 69.05; let best = Infinity;
+  for(const rings of polys) for(const g of rings) for(let i=1;i<g.length;i++){ const ax=(g[i-1][0]-lon)*kx, ay=(g[i-1][1]-lat)*ky, dx=(g[i][0]-lon)*kx-ax, dy=(g[i][1]-lat)*ky-ay, q=dx*dx+dy*dy, t=q? Math.max(0,Math.min(1,-(ax*dx+ay*dy)/q)) : 0; best = Math.min(best, Math.hypot(ax+t*dx, ay+t*dy)); }
+  return best;
+}
+function checkTFRs(data, lat, lon, state, now){
+  const no = {ok:false, items:[]}; if(!data || !Array.isArray(data.tfrs) || !data.tfrs.length || !(data.at<=now+6e5) || now-data.at>TFR_MAX_MIN*6e4) return no;
+  if(!state && data.tfrs.some(t=>!t.shape)) return no; // one without a shape can only be placed by state
+  const items = []; for(const t of data.tfrs){ const day = /\b(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2}), (\d{4})/.exec(t.text), later = day && Date.parse(`${day[1]} ${day[2]}, ${day[3]} 00:00 UTC`) - 864e5 > now, tag = `${t.id}: ${t.text}`;
+    if(!t.shape){ if(t.state===state) items.push({l:1, t:`Temporary flight restriction in ${state} with no map. See if it covers you. ${tag}`}); continue; }
+    const d = shapeMiles(lat, lon, t.shape); if(d>TFR_NEAR) continue;
+    items.push(d>0? {l:1, t:`Temporary flight restriction ${d<1? "less than 1 mile" : `about ${Math.round(d)} mile${Math.round(d)>1?"s":""}`} away. ${tag}`} : later? {l:1, t:`A temporary flight restriction is coming to this spot. ${tag}`} : {l:3, t:`Inside a temporary flight restriction. Don't fly while it is in effect. ${tag}`}); }
+  return {ok:true, items, at:data.at};
+}
 async function fetchAirspace(lat, lon, state){
   const items = []; let checked = 0;
   const jobs = [
@@ -150,13 +168,13 @@ async function fetchAirspace(lat, lon, state){
   ];
   const res = await Promise.allSettled(jobs.map(j=>faa(j[0], lat, lon, j[1], j[2])));
   res.forEach((r,i)=>{ if(r.status!=="fulfilled") return; checked++; const seen = new Set(); r.value.forEach(f=>{ const it = jobs[i][3](f); if(it && !seen.has(it.t)){ seen.add(it.t); items.push(it); } }); });
-  // The FAA blocks web pages from reading temporary restrictions and NOTAMs, so those two are always the pilot's to check.
+  let tfr = {ok:false, items:[]}; try{ tfr = checkTFRs(await getJSON(`${TFR_URL}?t=${Math.floor(Date.now()/3e5)}`, {timeout:12000}), lat, lon, state, Date.now()); }catch(e){} items.push(...tfr.items);
   // The nearest public airports are what to type into the NOTAM search.
   let airports = []; try{ const dms = v => { const m = /^(\d+)-(\d+)-([\d.]+)([NSEW])$/.exec(v||""); return m? (+m[1] + m[2]/60 + m[3]/3600)*(/[SW]/.test(m[4])? -1 : 1) : NaN; };
     airports = (await faa("US_Airport", lat, lon, 30, false, "PRIVATEUSE=0 AND OPERSTATUS='OPERATIONAL'", 300)).map(f=>f.a).filter(a=>a.PRIVATEUSE===0 && a.OPERSTATUS==="OPERATIONAL" && a.TYPE_CODE==="AD" && a.IDENT).map(a=>({id:a.IDENT, name:a.NAME, d:distMi(lat,lon,dms(a.LATITUDE),dms(a.LONGITUDE))})).filter(a=>a.d<=30).sort((p,q)=>p.d-q.d).slice(0,3); }catch(e){}
   const ok = (...n) => n.every(k=>res[jobs.findIndex(j=>j[0]===k)].status==="fulfilled");
-  const groups = [["No-fly zones and restricted areas", ok("DoD_Mar_13","Part_Time_National_Security_UAS_Flight_Restrictions","National_Defense_Airspace_TFR_Areas","Prohibited_Areas","Special_Use_Airspace")], ["Controlled airspace", ok("FAA_UAS_FacilityMap_Data","Class_Airspace")], ["Stadiums", ok("Stadiums")]];
-  return { items, checked, total:jobs.length, groups, airports, state };
+  const groups = [["No-fly zones and restricted areas", ok("DoD_Mar_13","Part_Time_National_Security_UAS_Flight_Restrictions","National_Defense_Airspace_TFR_Areas","Prohibited_Areas","Special_Use_Airspace")], ["Controlled airspace", ok("FAA_UAS_FacilityMap_Data","Class_Airspace")], ["Stadiums", ok("Stadiums")], ["Temporary flight restrictions", tfr.ok]];
+  return { items, checked, total:jobs.length, groups, tfr, airports, state };
 }
 
 /* ---------- Data: space weather + GNSS ---------- */
@@ -390,9 +408,10 @@ function evaluate(s, isNow){
       ["At night and in twilight, Part 107 requires anti-collision lighting visible for 3 statute miles.", su.rise? `Sunrise ${fmtTime(su.rise,tz)}.` : "", su.set? `Sunset ${fmtTime(su.set,tz)}.` : ""].filter(Boolean)); }
   // Airspace
   { const A = S.air; let l = -1, val = "…", sub = "Checking FAA data", title = "", det = [];
-    if(A){ const list = A.items.slice().sort((a,b)=>b.l-a.l); l = list.length? list[0].l : -1; title = list.length? list[0].t : "";
-      val = l===3? "No-fly" : l===2? "Restricted" : l===1? "Check" : "Not fully checked"; // never "Clear": temporary restrictions and NOTAMs are not in it
-      sub = list.length? `${list.length} item${list.length>1?"s":""} to review` : "Check flight restrictions and NOTAMs"; det = list.map(i=>i.t); }
+    if(A){ const list = A.items.slice().sort((a,b)=>b.l-a.l); l = list.length? list[0].l : A.groups.every(g=>g[1])? 0 : -1; title = list.length? list[0].t : "";
+const web = A.groups.filter(g=>!g[1]);
+      val = l===3? "No-fly" : l===2? "Restricted" : l===1? "Check" : l===0? "All clear" : web.length===1 && web[0]===A.groups[3]? "Check TFRs" : "Not fully checked"; // All clear never covers NOTAMs
+      sub = list.length? `${list.length} item${list.length>1?"s":""} to review` : l===0? "NOTAMs not included" : "Some FAA data is missing"; det = list.map(i=>i.t); }
     add("air","Airspace", val,"", sub, l, title, "Flying in restricted airspace can bring FAA enforcement and conflicts with other aircraft.", det); }
   // Kp
   if(S.kp!=="x"){ const k = S.kp; const l = k==null? -1 : k>=7?2 : k>=5?1 : 0;

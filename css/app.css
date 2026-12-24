@@ -338,7 +338,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .oldwx{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1.5px solid var(--emg-fill);background:var(--emg-bg);font-weight:650;font-size:15px;line-height:1.35}.oldwx .ic{color:var(--emg);width:21px;height:21px;flex:none}
 
 .ck{display:flex;gap:11px;padding:10px 0;border-top:1px solid var(--line)}.ck .ic{width:23px;height:23px;flex:none;color:var(--emg)}.ck[data-ok="true"] .ic{color:var(--ok)}.ck p{font-size:14.5px;color:var(--mute);margin-top:1px}.ck .btn2{display:inline-flex;margin-top:8px;text-decoration:none}.airw{margin:4px 0 6px}
-#airBtn[data-l="-1"],#airBtn[data-l="1"],#airBtn[data-l="2"]{border-color:var(--emg-fill)}#airBtn[data-l="-1"] .ic,#airBtn[data-l="1"] .ic,#airBtn[data-l="2"] .ic{color:var(--emg)}#airBtn[data-l="3"]{border-color:var(--stop-fill)}#airBtn[data-l="3"] .ic{color:var(--stop)}
+#airBtn[data-l="-1"],#airBtn[data-l="1"],#airBtn[data-l="2"]{border-color:var(--emg-fill)}#airBtn[data-l="-1"] .ic,#airBtn[data-l="1"] .ic,#airBtn[data-l="2"] .ic{color:var(--emg)}#airBtn[data-l="0"] .ic{color:var(--ok)}#airBtn[data-l="3"]{border-color:var(--stop-fill)}#airBtn[data-l="3"] .ic{color:var(--stop)}
 
 /* One screen: on a desktop the whole Weather tab fits the window. --u is one pixel on a 940 px tall window and grows with a bigger screen. */
 @media (min-width:1200px) and (min-height:720px){

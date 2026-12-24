@@ -77,7 +77,7 @@ function draw(full){
   const mins = (Date.now()-S.loadedAt)/60e3, u = $("upd"), old = mins>STALE_MIN; u.classList.toggle("stale", old); u.textContent = `Updated ${fmtTime(S.loadedAt)}${old? `, ${r0(mins)} min old` : ""}`;
   $("locName").textContent = S.loc.name || `${S.loc.lat.toFixed(3)}, ${S.loc.lon.toFixed(3)}`;
   const A = ev.air;
-  $("foot").innerHTML = `<nav><button class="btn2" id="airBtn" data-l="${A.val==="…"? "" : A.l}">${ic("air")}Airspace: ${esc(A.val==="…"? "checking" : A.val.toLowerCase())}</button><a class="btn2" href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">Flight restrictions</a><a class="btn2" href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">NOTAMs</a></nav>Weather: Open-Meteo, National Weather Service. Airspace: FAA.<br>A planning aid. The pilot in command makes the final call.`;
+  $("foot").innerHTML = `<nav><button class="btn2" id="airBtn" data-l="${A.val==="…"? "" : A.l}">${ic(A.l===0? "ok" : "air")}Airspace: ${esc(A.val==="…"? "checking" : A.val.charAt(0).toLowerCase()+A.val.slice(1))}</button>${S.air && !S.air.tfr.ok? `<a class="btn2" href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">Check TFRs</a>` : ""}<a class="btn2" href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">Check NOTAMs</a></nav>Weather: Open-Meteo, National Weather Service. Airspace: FAA.<br>A planning aid. The pilot in command makes the final call.`;
   fitScreen();
 }
 
@@ -102,16 +102,16 @@ function explain(t){
 $("grid").addEventListener("click", e=>{ const b = e.target.closest(".tile"); if(b && lastEval){ const t = lastEval.tiles.find(x=>x.id===b.dataset.id); if(t) explain(t); } });
 $("foot").addEventListener("click", e=>{ if(e.target.closest("#airBtn") && lastEval) airInfo(lastEval.air); });
 
-/* What the app checked, and what it can't. "Clear" is never claimed: two of these are always left to the pilot. */
+/* What the app checked, and what it can't. "All clear" needs every FAA check to load and find nothing. NOTAMs are always the pilot's to check. */
 function airInfo(t){
   const A = S.air, row = (ok,name,text,link)=>`<div class="ck" data-ok="${ok}">${ic(ok? "ok" : "warn")}<div><b>${name}</b><p>${text}</p>${link||""}</div></div>`;
   $("tsTitle").textContent = "Airspace";
   if(!A) $("tsBody").innerHTML = `<p class="note">Checking FAA data for this spot.</p>`;
   else { const ids = A.airports.map(a=>a.id);
-    $("tsBody").innerHTML = `<div class="res"><b>${t.val}</b></div>${t.detail.length? `<ul class="why airw">${A.items.slice().sort((a,b)=>b.l-a.l).map(i=>`<li data-l="${i.l}"><span>${esc(i.t)}</span></li>`).join("")}</ul>` : ""}<h3>Check these yourself</h3>
-      ${row(false,"Temporary flight restrictions","The FAA doesn't let this app read them. Look for your area on the FAA list.",`<a class="btn2" href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">Open flight restrictions</a>`)}
-      ${row(false,"NOTAMs",ids.length? `Search for ${esc(listAnd(ids))}, the closest public airports.` : "Search for the airports closest to you.",`<a class="btn2" href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">Open NOTAM search</a>`)}
-      <h3>Checked by the app</h3>${A.groups.map(([n,ok])=>row(ok,n, !ok? "FAA data didn't load, so this wasn't fully checked." : A.items.length? "Checked. Anything found is listed above." : "None found at this spot.")).join("")}`; }
+    $("tsBody").innerHTML = `<div class="res"><b>${t.val}</b></div>${t.detail.length? `<ul class="why airw">${A.items.slice().sort((a,b)=>b.l-a.l).map(i=>`<li data-l="${i.l}"><span>${esc(i.t)}</span></li>`).join("")}</ul>` : ""}<h3>Check yourself</h3>
+      ${row(false,"NOTAMs",ids.length? `Not part of this check. Search for ${esc(listAnd(ids))}, the closest public airports.` : "Not part of this check. Search for the airports closest to you.",`<a class="btn2" href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">Check NOTAMs</a>`)}
+      ${A.tfr.ok? "" : row(false,"Temporary flight restrictions","The FAA list isn't available in the app right now. Look for your area on the FAA site.",`<a class="btn2" href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">Check TFRs</a>`)}
+      <h3>Checked by the app</h3>${A.groups.filter((g,i)=>i<3 || g[1]).map(([n,ok],i)=>row(ok,n, !ok? "FAA data didn't load, so this wasn't fully checked." : (A.items.length? "Checked. Anything found is listed above." : "None found at this spot.")+(i===3? ` FAA list from ${fmtTime(A.tfr.at)}.` : ""))).join("")}`; }
   openSheet("tileSheet");
 }
 
@@ -194,7 +194,7 @@ async function loadAll(fresh){
   const a = fetchRing(L.lat, L.lon, S.set.hold, S.set.disc).then(r=>{ if(live()){ S.ring = r; render(); } }).catch(()=>{});
   const b = fetchNWS(L.lat, L.lon).then(n=>{ if(live()){ S.nws = n; render(); } return n; }).catch(()=>null);
   Promise.all([a,b]).then(()=>{ if(live()){ S.busy = false; render(); } });
-  b.then(n=>live()? fetchAirspace(L.lat, L.lon, n&&n.state) : null).then(x=>{ if(live() && x){ S.air = x; render(); } }).catch(()=>{ if(live()){ S.air = {items:[], checked:0, total:8, groups:[["No-fly zones, controlled airspace and stadiums", false]], airports:[]}; render(); } });
+  b.then(n=>live()? fetchAirspace(L.lat, L.lon, n&&n.state) : null).then(x=>{ if(live() && x){ S.air = x; render(); } }).catch(()=>{ if(live()){ S.air = {items:[], checked:0, total:8, groups:[["No-fly zones and restricted areas",false],["Controlled airspace",false],["Stadiums",false],["Temporary flight restrictions",false]], tfr:{ok:false}, airports:[]}; render(); } });
   // Left open all day, these would otherwise be read once and never again
   const due = (k,h) => !(S[k+"At"] > Date.now()-h*HOUR);
   if(S.kp==null || S.kp==="x" || fresh || due("kp",.5)) fetchKp().then(k=>{ S.kp = k; S.kpAt = Date.now(); render(); }).catch(()=>{ if(typeof S.kp!=="number"){ S.kp = "x"; render(); } });
