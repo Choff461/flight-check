@@ -42,7 +42,7 @@ function draw(full){
 
   // Decision
   const drv = ev.reasons[0], stat = statusOf(ev, isNow), {gap, wait, title} = stat, state = stat.l;
-  const sub = wait? "Waiting for nearby storm reports" : state===-1? `${listAnd(ev.gaps.map(t=>t.label))} can't be checked` : ev.level===0? `Everything is inside the ${d.name}'s limits` : drv? `${PART[drv.id]||drv.title} ${ev.level<2? "is worth watching" : "driving status"}` : "";
+  const sub = wait? "Waiting for nearby storm reports" : state===-1? `${listAnd(ev.gaps.map(t=>t.label))} can't be checked` : ev.level===0? `Everything is inside the ${d.name}'s limits` : drv? `${PART[drv.id]||drv.title} ${ev.level<2? (/s$/.test(PART[drv.id]||"")? "are" : "is")+" worth watching" : "driving status"}` : "";
   const when = isNow? `Now, ${fmtTime(s.t,tz)}` : `${fmtDay(s.t,tz)} ${fmtTime(s.t,tz)}`;
   const T = id => ev.tiles.find(t=>t.id===id);
   const read = t => { const long = String(t.val).length>5 && !t.unit; return `<div><b class="num${/^[\d~—+.,−-]+$/.test(t.val)? "" : " txt"}">${t.val}</b>${t.unit?`<i>${t.unit}</i>`:""}<span>${t.label}${t.id==="wind"? ` at ${S.set.alt} ft` : t.id==="gust"? (t.val==="—"? "" : t.est? ` at ${S.set.alt} ft, estimated${t.ground? `; ${t.sub}` : ""}` : " at ground") : t.id==="temp"? " at ground" : ""}</span></div>`; };

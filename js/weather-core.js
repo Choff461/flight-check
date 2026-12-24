@@ -303,8 +303,9 @@ function evaluate(s, isNow){
     Object.assign(tiles[tiles.length-1], {ground, est, gl: s.gust10==null? -1 : lg, gshow: s.gust10==null? null : gg}); }
   // The readings by height, for the scene and the hour comparison. Same values and levels as the cards above; null means the source has none.
   const gT = tiles[1], wT = tiles[0];
+  const est2 = gT.est && !gT.ground; // the gust at height set the gust level, so it counts for the flight-height reading
   const at = {ground:{ft:33, wind:s.w10==null? null : near(s.w10,[]), gust:gT.gshow, l:gT.gl, dir:s.dir10==null? null : s.dir10, mph:s.w10, gmph:s.gust10},
-    flight:{ft:st.alt, wind:windMiss.length? null : wT.val, l:windMiss.length? -1 : wT.l, dir:s.dir==null? null : s.dir, mph:windMiss.length? null : wa0, used:hasGust? gT.val : null, est:gT.est}};
+    flight:{ft:st.alt, wind:windMiss.length? null : wT.val, l:windMiss.length? -1 : est2? Math.max(wT.l, gT.l) : wT.l, dir:s.dir==null? null : s.dir, mph:windMiss.length? null : wa0, used:hasGust? gT.val : null, est:gT.est}};
   // Temperature
   { const T = s.temp; let l = 0, title = ""; const tv = near(T,[d.tmin,d.tmax]), tt = near(T,[d.tmin,d.tmax]);
     if(T==null) l = -1;

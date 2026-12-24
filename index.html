@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=4">
 <link rel="icon" type="image/png" href="icon-192.png?v=3">
 <link rel="apple-touch-icon" href="icon-180.png?v=3">
-<link rel="stylesheet" href="css/app.css?v=2026-12-24.3">
+<link rel="stylesheet" href="css/app.css?v=2026-12-24.4">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -85,9 +85,9 @@
         </div>
         <div class="comp" id="comp" role="img"></div>
       </div>
-      <div id="spots"></div>
+      <div class="spots" id="spots"></div>
       <section class="cmp" id="cmp" tabindex="-1" aria-label="Compare hours" hidden></section>
-      <button class="btn2 cmp-go" id="cmpGo"></button>
+      <div class="wact"><button class="btn2 cmp-go" id="cmpGo"></button><button class="btn2 wq" id="windQ" aria-label="Where these winds come from"><span class="q">?</span></button></div>
     </section>
     <section class="card dec" id="verdict" data-l="-1" aria-live="polite"></section>
   </div>
@@ -168,19 +168,19 @@
 </div>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="assets/scenes/scenes.js?v=2026-12-24.3"></script>
-<script src="js/weather-core.js?v=2026-12-24.3"></script>
-<script src="js/lidar-core.js?v=2026-12-24.3"></script>
-<script src="js/route-core.js?v=2026-12-24.3"></script>
-<script src="js/ui.js?v=2026-12-24.3"></script>
-<script src="js/weather.js?v=2026-12-24.3"></script>
-<script src="js/wind.js?v=2026-12-24.3"></script>
-<script src="js/lidar.js?v=2026-12-24.3"></script>
-<script src="js/routes.js?v=2026-12-24.3"></script>
+<script src="assets/scenes/scenes.js?v=2026-12-24.4"></script>
+<script src="js/weather-core.js?v=2026-12-24.4"></script>
+<script src="js/lidar-core.js?v=2026-12-24.4"></script>
+<script src="js/route-core.js?v=2026-12-24.4"></script>
+<script src="js/ui.js?v=2026-12-24.4"></script>
+<script src="js/weather.js?v=2026-12-24.4"></script>
+<script src="js/wind.js?v=2026-12-24.4"></script>
+<script src="js/lidar.js?v=2026-12-24.4"></script>
+<script src="js/routes.js?v=2026-12-24.4"></script>
 <script>
 /* self-update: phones hold on to the old page, so check for a newer build and load it.
    Every script and stylesheet above carries this same build number. tools/set-build.py changes them together. */
-const BUILD = "2026-12-24.3";
+const BUILD = "2026-12-24.4";
 function checkUpdate(){
   fetch("./index.html?t="+Date.now(), {cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m = t.match(/const BUILD = "([^"]+)"/); if(!m || m[1]===BUILD) return;

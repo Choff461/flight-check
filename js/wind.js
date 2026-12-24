@@ -70,19 +70,15 @@ function drawWind(ev, dock, box){
     // Keep the label inside the visible picture on any screen
     const sc = $("wxScene").getBoundingClientRect(), o = b.getBoundingClientRect(), sp = b.lastElementChild, w = sp.offsetWidth, px = o.left-sc.left, py = o.top-sc.top; if(!sc.width) return;
     sp.style.left = Math.max(6-px, Math.min(sc.width-6-w-px, id==="hotFlight"? -34 : -50))+"px";
-    if(id==="hotFlight") sp.style.bottom = Math.min(32, py-50)+"px"; else sp.style.top = Math.min(22, sc.height-50-py)+"px"; };
+    if(id==="hotFlight") { const y = Math.min(32, py-50); sp.style.bottom = y+"px"; sp.previousElementSibling.style.height = Math.max(0,y-8)+"px"; } else { const y = Math.min(22, sc.height-50-py); sp.style.top = y+"px"; sp.previousElementSibling.style.height = Math.max(0,y-8)+"px"; } };
   const ac = box || {x:.43,y:.2,w:.44,h:.26}, gp = dock==="Dock 3"? [.325,.72] : dock==="Dock 2"? [.315,.72] : [.42,.79];
   put("hotFlight", ac.x+ac.w*.52, ac.y+ac.h*.3, `At ${alt} ft`, SPOT==="flight"); put("hotGround", gp[0], gp[1], `At the ${groundName()}`, SPOT==="ground");
 
-  const num = (v,u)=> v==null? `<b class="na">Unavailable</b>` : `<b class="num">${v}<i>${u}</i></b>`;
-  const card = (k,l,name,what,v)=>`<button class="spot" data-spot="${k}" data-l="${l}" aria-pressed="${SPOT===k}"><strong>${name}</strong><small>${what}</small>${num(v,"mph")}</button>`;
-  const row = (k,v,note)=>`<div><dt>${k}</dt><dd>${v}${note? `<small>${note}</small>` : ""}</dd></div>`;
-  const src = S.sel==null? "Weather model, current conditions" : "Weather model forecast", dirRow = d => row("Direction", d==null? "Unavailable" : `From ${compass(d)} (${r0(d)}°)`, d==null? "" : SPOT==="flight"? "Direction at 262 ft" : "Direction at 33 ft");
-  const more = SPOT==="ground"
-    ? row("Sustained wind", G.wind==null? "Unavailable" : G.wind+" mph", "") + dirRow(G.dir) + row("Height", "33 ft above ground", "The lowest level the forecast has") + row("Source", src, "Open-Meteo. No dock sensor is connected.")
-    : dirRow(F.dir) + row(`Gusts at ${alt} ft`, "Not in the forecast", F.used==null? "" : F.est? `The assessment estimates ${F.used} mph` : `The assessment uses the ${F.used} mph ground gust`) + row("Ground gusts", G.gust==null? "Unavailable" : G.gust+" mph", "At 33 ft, not at flight height") + row("Height", `${alt} ft above ground`, "Set in Limits") + row("Source", src, alt<=33? "Open-Meteo, at 33 ft" : "Open-Meteo, worked out from its 33, 262 and 394 ft winds");
+  // Two cards, two numbers each. Where they come from is behind the ? button.
+  const n = (v,l)=>`<span><b class="num">${v==null? "—" : v}</b><small>${v==null? l+" unavailable" : l}</small></span>`;
+  const card = (k,l,name,w,g,gl)=>`<button class="spot" data-spot="${k}" data-l="${l}" aria-pressed="${SPOT===k}"><strong>${name}<em>mph</em></strong><span class="nums">${n(w,"wind")}${n(g,gl)}</span></button>`;
   const act = document.activeElement, keep = act && act.closest && act.closest("#spots .spot"), k = keep && keep.dataset.spot;
-  $("spots").innerHTML = `<div class="spots">${card("ground", G.l, isDock()? "Dock" : "Launch pad", "Ground gusts", G.gust)}${card("flight", F.l, "Flight height", "Sustained wind", F.wind)}</div><dl class="more" aria-live="off">${more}</dl><p>${R.dir==null? "No wind direction for this hour, so no arrows are drawn." : R.mph==null? "No wind speed at this height, so no arrows are drawn." : "Arrows show the direction the wind is going, looking north. They aren't to scale."}</p>`;
+  $("spots").innerHTML = card("ground", G.l, isDock()? "Dock" : "Launch pad", G.wind, G.gust, "gusts") + card("flight", F.l, `${alt} ft`, F.wind, F.used, F.used==null? "gusts" : F.est? "gusts, est." : "ground gusts");
   if(k) $("spots").querySelector(`[data-spot=${k}]`).focus({preventScroll:true});
 
   // Compass: the label says where the wind comes from, the arrow where it is going
@@ -92,6 +88,13 @@ function drawWind(ev, dock, box){
   FLOW = R.dir==null || R.mph==null? null : {to:rad(to), mph:R.mph, gust:SPOT==="ground"? (G.gmph??R.mph) : R.mph*1.2, cx:SPOT==="flight"? ac.x+ac.w*.4 : gp[0]+.13, cy:SPOT==="flight"? ac.y+ac.h*.72 : gp[1]-.04, r:SPOT==="flight"? .29 : .23, gap:SPOT==="flight"? .06 : .045};
   drawFlow(performance.now());
 }
+function windInfo(){
+  if(!lastEval) return; const {ground:G, flight:F} = lastEval.at, alt = S.set.alt, dir = d => d==null? "Direction unavailable." : `From ${compass(d)} (${r0(d)}°).`, p = x => `<p>${x}</p>`;
+  $("tsTitle").textContent = "Where these winds come from";
+  $("tsBody").innerHTML = `<p class="note">${esc(stamp(S.sel))}</p><h3>${isDock()? "Dock" : "Launch pad"}</h3>${p(`Wind and gusts at 33 ft above ground. ${dir(G.dir)} This is ${S.sel==null? "the weather model's current reading" : "a forecast"}, not a sensor.`)}<h3>${alt} ft above ground</h3>${p(`Wind worked out from the forecast at 33, 262 and 394 ft. ${dir(F.dir)}`)}${p(F.used==null? "No gust data for this hour." : F.est? "There is no gust forecast this high, so the gust is an estimate: 1.2 times the wind." : "There is no gust forecast this high. The ground gust is stronger than the estimate, so the app uses the ground gust.")}${p("Change the height in Limits.")}<h3>Arrows</h3>${p("They point where the wind is going, looking north. They aren't to scale.")}<h3>Source</h3>${p("Open-Meteo.")}`;
+  openSheet("tileSheet");
+}
+$("windQ").addEventListener("click", windInfo);
 $("windc").addEventListener("click", e=>{ const b = e.target.closest("[data-spot]"); if(b){ SPOT = b.dataset.spot; store.set("spot", SPOT); if(S.wx) render(false); } });
 
 /* Schematic arrows for the active spot. They hold still, arrowheads and all, when motion is off. */
@@ -111,7 +114,7 @@ function drawFlow(t){
 }
 
 /* ---------- Compare two hours ---------- */
-function cmpShell(){ const on = !!CMP; $("cmp").hidden = !on; $("spots").hidden = on; $("pgWx").classList.toggle("comparing", on); $("cmpGo").innerHTML = on? "Done comparing" : ic("clock")+"Compare hours"; }
+function cmpShell(){ const on = !!CMP; $("cmp").hidden = !on; $("spots").hidden = on; $("windQ").hidden = on; $("pgWx").classList.toggle("comparing", on); $("cmpGo").innerHTML = on? "Done comparing" : ic("clock")+"Compare hours"; }
 function startCompare(){ if(!S.wx) return; CMP = {a:S.sel, b:undefined}; cmpShell(); draw(false); $("cmp").focus({preventScroll:true}); if(innerWidth<900) $("cmp").style.scrollMarginTop = $("hours").offsetHeight+78+"px"; $("cmp").scrollIntoView({block:innerWidth<900? "start" : "nearest", behavior:"instant"}); }
 function endCompare(quiet){ if(!CMP) return; if(!quiet) S.sel = CMP.a; CMP = null; cmpShell(); if(!quiet){ render(false); $("cmpGo").focus({preventScroll:true}); } }
 
