@@ -127,7 +127,7 @@ function drawCompare(ev, stat){
   const {a, b} = CMP, ea = evaluate(at(a), a==null), sa = statusOf(ea, a==null), why = (e,st)=> e.reasons.length? e.reasons[0].title : st.l===-1? `${listAnd(e.gaps.map(t=>t.label))} can't be checked` : `Everything is inside the ${drone().name}'s limits`;
   const box = (n,i,e,st)=>`<div class="when" data-n="${n}"><b><em>${n}</em>${esc(stamp(i))}</b>${badge(st)}<p>${esc(why(e,st))}</p></div>`;
   let h = `<div class="cmp-h"><h3>Compare hours</h3></div>`;
-  const nx = ea.level>=2? improveAt(a==null? 0 : a) : -1, jump = nx>=0 && b!==nx? `<button class="btn" data-act="next">Compare with ${esc(stamp(nx))}, the next improvement</button>` : "";
+  const nx = ea.level>=2? improveAt(a==null? 0 : a) : -1, jump = nx>=0 && b!==nx? `<button class="btn" data-act="next">Next improvement: ${esc(stamp(nx))}</button>` : "";
   if(b===undefined) h += `<div class="two">${box(1,a,ea,sa)}<div class="when ask"><b><em>2</em>Second hour</b>Tap or drag the forecast bar to pick it.</div></div>${jump}`;
   else if(a===b) h += `<div class="two">${box(1,a,ea,sa)}${box(2,b,ev,stat)}</div><p class="note">Both are the same hour. Pick a different one on the forecast bar.</p>${jump}`;
   else { const P = comparePair(ea, ev);
