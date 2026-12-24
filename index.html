@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Drone Ops</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Go / no-go weather and lidar flight setup for the drone team.">
+<meta name="description" content="Go / no-go weather, lidar flight setup and route conversion for the drone team.">
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -372,9 +372,125 @@ body{padding-bottom:calc(98px + env(safe-area-inset-bottom))}
   </section>
 </div>
 
+<div class="wrap" id="pgRt" style="max-width:940px" hidden>
+  <div class="l3head"><h1>Routes</h1><span class="chip">Pilot 2 → FlytBase</span></div>
+  <div id="kz"></div>
+</div>
+<template id="kzT">
+<style>
+:host{display:block;--c1:#38e1ff;--ink:#eaf2ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+:focus-visible,.drop:focus-within{outline:2px solid var(--blue);outline-offset:3px}
+.app{display:flex;flex-direction:column;gap:12px}
+
+/* drop area: always dark, same instrument look as the Lidar scope */
+.drop{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:min(430px,58vh);padding:26px 20px;text-align:center;cursor:pointer;
+  border-radius:26px;color:#f5f7fb;background:radial-gradient(90% 80% at 50% 100%,rgba(10,132,255,.32),transparent 70%),linear-gradient(#0d1d3d,#060a14);border:1px solid rgba(120,170,255,.18);
+  box-shadow:0 22px 50px -24px rgba(10,132,255,.55),inset 0 1px 0 rgba(255,255,255,.06);transition:border-color .2s,box-shadow .2s}
+.drop:hover,.drop.over{border-color:rgba(56,225,255,.6)}
+.drop.over{box-shadow:0 0 0 3px rgba(56,225,255,.25),0 22px 50px -24px rgba(10,132,255,.55)}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:4;font-size:16px}
+.radar{width:min(240px,34vh);height:min(240px,34vh);pointer-events:none;overflow:visible}
+.ring{stroke:rgba(126,164,255,.28)}.cross{stroke:rgba(126,164,255,.14)}
+.sweep{transform-origin:120px 120px;animation:spin 4.5s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.drop.over .sweep{animation-duration:1.1s}
+.orbit{stroke:var(--c1);stroke-width:1.6;stroke-dasharray:3 6;opacity:.75}
+.halo{fill:rgba(56,225,255,.2)}
+.drop-txt{pointer-events:none}
+.drop-txt strong{display:block;font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.drop-txt span{display:block;margin-top:6px;font-size:14.5px;line-height:1.4;color:rgba(235,240,250,.66)}
+.has .drop{min-height:0;flex-direction:row;justify-content:flex-start;text-align:left;padding:10px 16px;border-radius:20px}
+.has .radar{width:44px;height:44px;flex:none}.has .radar .orbit,.has .radar .drone{display:none}
+.has .drop-txt strong{font-size:15.5px;letter-spacing:0}.has .drop-txt span{font-size:13px;margin-top:1px}
+
+#out{display:flex;flex-direction:column;gap:12px}
+.sum{font-size:19px;font-weight:750;letter-spacing:-.01em;padding:4px 4px 0}
+.sum span{display:block;margin-top:2px;font-size:13px;font-weight:500;letter-spacing:0;color:var(--mute)}
+.list{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:13px 16px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);animation:rise .35s both;animation-delay:var(--d,0ms)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.row.click{cursor:pointer}.row.click:hover{border-color:color-mix(in srgb,var(--blue) 45%,transparent)}
+.thumb{width:84px;height:56px;border-radius:12px;background:#070b16;display:block}
+.thumb .tp{stroke:var(--c1);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.thumb .x{stroke:#ff6b62}
+.name{font-size:15.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.facts{margin-top:2px;display:flex;flex-wrap:wrap;gap:0 7px;font-size:13.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.facts b{color:var(--text);font-weight:650}.facts i{font-style:normal;color:var(--faint)}
+.saves{margin-top:6px;display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;font-size:12.5px;color:var(--mute)}
+.saves .to{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.saves .lv{font-weight:650;color:var(--blue);background:color-mix(in srgb,var(--blue) 13%,transparent);border-radius:9px;padding:4px 9px}
+.saves .lv.vary{color:var(--text);background:color-mix(in srgb,var(--emg) 20%,transparent)}
+.saves .ck{color:var(--mute);white-space:nowrap}.saves .ck::first-letter{color:var(--ok)}
+.pill{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:999px;font-size:12.5px;font-weight:650;white-space:nowrap;color:var(--text);background:color-mix(in srgb,var(--p) 18%,transparent)}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--p)}
+.pill.good{--p:var(--ok)}.pill.warn{--p:var(--emg)}.pill.bad{--p:var(--stop)}
+.row.click>.pill::after{content:"";width:6px;height:6px;margin-left:2px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+.row.open>.pill::after{transform:translateY(1px) rotate(-135deg)}
+.msgs{grid-column:1/-1;display:grid;gap:7px;margin-top:9px}
+.msg{font-size:14px;line-height:1.4;padding:10px 13px;border-radius:14px;color:var(--text);background:var(--card2);border:1px solid transparent}
+.msg b{font-weight:700}
+.msg.warn{background:color-mix(in srgb,var(--emg) 15%,transparent);border-color:color-mix(in srgb,var(--emg) 42%,transparent)}
+.msg.block{background:color-mix(in srgb,var(--stop) 15%,transparent);border-color:color-mix(in srgb,var(--stop) 45%,transparent)}
+
+/* breakdown */
+.detail{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:12px;margin-top:10px;padding-top:13px;border-top:1px solid var(--line);cursor:default}
+.dleft,.dright{display:flex;flex-direction:column;gap:10px;min-width:0}
+.stage{position:relative;height:clamp(230px,36vh,340px);border-radius:18px;background:linear-gradient(#0d1d3d,#060a14);overflow:hidden;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.stage.drag{cursor:grabbing}.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tele{position:absolute;left:14px;top:11px;display:grid;grid-template-columns:auto auto;gap:0 10px;font-size:12px;line-height:1.5;pointer-events:none;font-variant-numeric:tabular-nums}
+.tele span{color:rgba(235,240,250,.6)}.tele b{color:var(--c1);font-weight:700}
+.hint{position:absolute;right:13px;bottom:9px;font-size:11.5px;color:rgba(235,240,250,.6);pointer-events:none}
+.prof{width:100%;height:auto;display:block;background:#070b16;border-radius:14px;cursor:crosshair;touch-action:pan-y}
+.prof text{font:600 10.5px -apple-system,system-ui,"Segoe UI",sans-serif;fill:rgba(235,240,250,.7)}.prof .tipt{fill:#04121a;font-weight:700}.prof .marker,.prof .play{pointer-events:none}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{background:var(--card2);border-radius:14px;padding:9px 13px;min-width:0}
+.tile span{display:block;font-size:12px;font-weight:600;color:var(--mute)}
+.tile b{display:block;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wps{position:relative;flex:1 1 0;min-height:150px;height:0;overflow-x:auto;overflow-y:auto;border-radius:14px;border:1px solid var(--line);scrollbar-width:thin}
+.wps table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.wps th{position:sticky;top:0;background:var(--sheet);font-size:11.5px;font-weight:650;color:var(--mute);text-align:right;padding:9px 8px;white-space:nowrap}
+.wps td{text-align:right;padding:7px 8px;border-top:1px solid var(--line);white-space:nowrap;color:var(--mute)}
+.wps td b{color:var(--text)}.wps th:first-child,.wps td:first-child{text-align:left}
+.wps .chg{font-size:10px;margin-right:6px}.wps .chg.up{color:var(--ok)}.wps .chg.dn{color:var(--emg)}
+.wps tbody tr:hover td,.wps tbody tr.hot td{background:color-mix(in srgb,var(--blue) 14%,transparent)}
+
+.btn{width:100%;height:52px;border-radius:16px;background:var(--blue);color:#fff;font-weight:700;font-size:16px}
+.btn:active{transform:scale(.99)}.btn:disabled{background:var(--card2);color:var(--mute);cursor:not-allowed}.btn.sent{background:var(--ok)}
+.note{margin:0 4px;font-size:13px;line-height:1.45;color:var(--mute)}
+@media (max-width:760px){.detail{grid-template-columns:minmax(0,1fr)}.wps{flex:none;height:300px}}
+@media (max-width:560px){.facts i{display:none}.facts b{width:100%}.row{grid-template-columns:64px minmax(0,1fr);padding:13px 14px}.thumb{width:64px;height:43px;align-self:start;margin-top:2px}.row>.pill{grid-column:2;justify-self:start;margin-top:6px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<div class="app">
+  <label class="drop" id="drop">
+    <input type="file" id="file" multiple accept=".kmz,.kml,.wpml" aria-label="Choose Pilot 2 route files">
+    <svg class="radar" id="radar" viewBox="0 0 240 240" fill="none" aria-hidden="true">
+      <circle class="ring r1" cx="120" cy="120" r="34"/><circle class="ring r2" cx="120" cy="120" r="68"/><circle class="ring r3" cx="120" cy="120" r="102"/>
+      <path class="cross" d="M120 10v220M10 120h220"/>
+      <g class="sweep"><path d="M120 120 L120 18 A102 102 0 0 1 192 48 Z" fill="url(#sw)"/></g>
+      <defs><linearGradient id="sw" x1="120" y1="18" x2="192" y2="60" gradientUnits="userSpaceOnUse"><stop stop-color="#3DE3FF" stop-opacity="0"/><stop offset="1" stop-color="#3DE3FF" stop-opacity=".38"/></linearGradient></defs>
+      <path id="orbit" class="orbit" d="M52 150 C 70 70, 120 60, 150 96 S 200 150, 176 176 S 90 200, 52 150 Z"/>
+      <g class="drone"><circle r="9" class="halo"/><path d="M-6 -6 L6 6 M-6 6 L6 -6" stroke="#EAF2FF" stroke-width="1.6" stroke-linecap="round"/><circle cx="-6" cy="-6" r="2.4" fill="#3DE3FF"/><circle cx="6" cy="-6" r="2.4" fill="#3DE3FF"/><circle cx="-6" cy="6" r="2.4" fill="#3DE3FF"/><circle cx="6" cy="6" r="2.4" fill="#3DE3FF"/>
+        <animateMotion dur="9s" repeatCount="indefinite" rotate="auto"><mpath href="#orbit"/></animateMotion></g>
+    </svg>
+    <span class="drop-txt"><strong id="drop-title">Drop Pilot 2 routes here</strong><span id="drop-sub">One or more .kmz files from the RC Plus 2, or click to choose them.</span></span>
+  </label>
+
+  <section id="out" hidden>
+    <div class="sum" id="sum"></div>
+    <div class="list" id="list"></div>
+    <button class="btn" id="dl" type="button"></button>
+    <p class="note" id="note"></p>
+  </section>
+</div>
+</template>
+
 <nav class="tabs" id="tabs">
   <button data-tab="wx"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5 3.75 3.75 0 0 1 17.5 18z"/></svg>Weather</button>
   <button data-tab="l3"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 3 20h18z"/><path d="M12 4v16M12 4 7.5 20M12 4l4.5 16"/></svg>Lidar</button>
+  <button data-tab="rt"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="5" r="2.2"/><path d="M7.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7.8"/></svg>Routes</button>
 </nav>
 
 <div class="scrim" id="scrim"></div>
@@ -421,6 +537,664 @@ body{padding-bottom:calc(98px + env(safe-area-inset-bottom))}
 
 <div class="toast" id="toast"></div>
 
+<script>
+/* Route conversion engine. No UI code in here.
+   Reads a DJI Pilot 2 route (KMZ, or a bare template.kml / waylines.wpml),
+   checks it, and writes a plain line KML. Nothing leaves the browser. */
+var RouteCore = (function () {
+  'use strict';
+
+  var M_TO_FT = 3.280839895013123;
+  var MAX_FILE_BYTES = 64 * 1024 * 1024;       // per file inside the KMZ
+  var MAX_WAYPOINTS = 65535;                    // DJI's own index limit
+
+  function RouteError(title, detail) {
+    var e = new Error(title);
+    e.isRouteError = true;
+    e.title = title;
+    e.detail = detail || '';
+    return e;
+  }
+
+  /* ───────────── CRC-32 ───────────── */
+  var CRC_TABLE = (function () {
+    var t = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(u8) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  /* ───────────── Inflate (raw deflate, RFC 1951) ─────────────
+     Output is always CRC-checked by the caller, so a wrong result can never pass. */
+  var LEN_BASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+  var LEN_EXTRA = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+  var DIST_BASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+  var DIST_EXTRA = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  var CL_ORDER = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+
+  function buildHuff(lengths, off, n) {
+    var count = new Uint16Array(16), i;
+    for (i = 0; i < n; i++) count[lengths[off + i]]++;
+    var offs = new Uint16Array(16);
+    for (i = 1; i < 15; i++) offs[i + 1] = offs[i] + count[i];
+    var symbol = new Uint16Array(n);
+    for (i = 0; i < n; i++) { var l = lengths[off + i]; if (l) symbol[offs[l]++] = i; }
+    count[0] = 0;
+    return { count: count, symbol: symbol };
+  }
+  var FIXED = (function () {
+    var l = new Uint8Array(288 + 30), i;
+    for (i = 0; i < 144; i++) l[i] = 8;
+    for (; i < 256; i++) l[i] = 9;
+    for (; i < 280; i++) l[i] = 7;
+    for (; i < 288; i++) l[i] = 8;
+    for (i = 0; i < 30; i++) l[288 + i] = 5;
+    return { lit: buildHuff(l, 0, 288), dist: buildHuff(l, 288, 30) };
+  })();
+
+  function inflateRaw(src, outSize) {
+    var bad = function () { return RouteError('This file is damaged', 'The compressed data inside the KMZ could not be read. Export the route from the controller again.'); };
+    var out = new Uint8Array(outSize), op = 0, pos = 0, bitBuf = 0, bitCnt = 0;
+    function bits(n) {
+      var v = bitBuf;
+      while (bitCnt < n) {
+        if (pos >= src.length) throw bad();
+        v |= src[pos++] << bitCnt; bitCnt += 8;
+      }
+      bitBuf = v >>> n; bitCnt -= n;
+      return v & ((1 << n) - 1);
+    }
+    function decode(h) {
+      var code = 0, first = 0, index = 0;
+      for (var len = 1; len <= 15; len++) {
+        code |= bits(1);
+        var c = h.count[len];
+        if (code - c < first) return h.symbol[index + (code - first)];
+        index += c; first += c; first <<= 1; code <<= 1;
+      }
+      throw bad();
+    }
+    function codes(lit, dist) {
+      for (;;) {
+        var sym = decode(lit);
+        if (sym < 256) { if (op >= outSize) throw bad(); out[op++] = sym; }
+        else if (sym === 256) return;
+        else {
+          sym -= 257; if (sym >= 29) throw bad();
+          var len = LEN_BASE[sym] + bits(LEN_EXTRA[sym]);
+          var ds = decode(dist); if (ds >= 30) throw bad();
+          var d = DIST_BASE[ds] + bits(DIST_EXTRA[ds]);
+          if (d > op || op + len > outSize) throw bad();
+          for (var i = 0; i < len; i++, op++) out[op] = out[op - d];
+        }
+      }
+    }
+    var last;
+    do {
+      last = bits(1);
+      var type = bits(2);
+      if (type === 0) {
+        bitBuf = 0; bitCnt = 0;
+        if (pos + 4 > src.length) throw bad();
+        var len = src[pos] | (src[pos + 1] << 8), nlen = src[pos + 2] | (src[pos + 3] << 8);
+        pos += 4;
+        if (len !== ((~nlen) & 0xFFFF) || pos + len > src.length || op + len > outSize) throw bad();
+        out.set(src.subarray(pos, pos + len), op); op += len; pos += len;
+      } else if (type === 1) {
+        codes(FIXED.lit, FIXED.dist);
+      } else if (type === 2) {
+        var nlen2 = bits(5) + 257, ndist = bits(5) + 1, ncode = bits(4) + 4;
+        if (nlen2 > 286 || ndist > 30) throw bad();
+        var lengths = new Uint8Array(320), i;
+        for (i = 0; i < ncode; i++) lengths[CL_ORDER[i]] = bits(3);
+        var clh = buildHuff(lengths, 0, 19);
+        var ll = new Uint8Array(320), idx = 0;
+        while (idx < nlen2 + ndist) {
+          var s = decode(clh);
+          if (s < 16) ll[idx++] = s;
+          else {
+            var prev = 0, rep;
+            if (s === 16) { if (idx === 0) throw bad(); prev = ll[idx - 1]; rep = 3 + bits(2); }
+            else if (s === 17) rep = 3 + bits(3);
+            else rep = 11 + bits(7);
+            if (idx + rep > nlen2 + ndist) throw bad();
+            while (rep--) ll[idx++] = prev;
+          }
+        }
+        if (ll[256] === 0) throw bad();
+        codes(buildHuff(ll, 0, nlen2), buildHuff(ll, nlen2, ndist));
+      } else throw bad();
+    } while (!last);
+    if (op !== outSize) throw bad();
+    return out;
+  }
+
+  /* ───────────── ZIP reader ───────────── */
+  function u16(b, o) { return b[o] | (b[o + 1] << 8); }
+  function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
+
+  function listZip(b) {
+    var notZip = function () { return RouteError('This is not a readable KMZ file', 'The file looks cut off or is not a real KMZ. Export the route from the controller again.'); };
+    if (b.length < 22) throw notZip();
+    var eocd = -1, min = Math.max(0, b.length - 22 - 65535);
+    for (var i = b.length - 22; i >= min; i--) {
+      if (b[i] === 0x50 && b[i + 1] === 0x4B && b[i + 2] === 0x05 && b[i + 3] === 0x06 &&
+          i + 22 + u16(b, i + 20) <= b.length) { eocd = i; break; }
+    }
+    if (eocd < 0) throw notZip();
+    var total = u16(b, eocd + 10), cdSize = u32(b, eocd + 12), cdOff = u32(b, eocd + 16);
+    if (total === 0xFFFF || cdOff === 0xFFFFFFFF || cdSize === 0xFFFFFFFF)
+      throw RouteError('This KMZ is too large for this tool', 'It uses the ZIP64 format, which Pilot 2 route files never need.');
+    if (cdOff + cdSize > eocd) throw notZip();
+    var entries = [], p = cdOff, td = new TextDecoder('utf-8');
+    for (var n = 0; n < total; n++) {
+      if (p + 46 > b.length || u32(b, p) !== 0x02014B50) throw notZip();
+      var nameLen = u16(b, p + 28), extraLen = u16(b, p + 30), commLen = u16(b, p + 32);
+      if (p + 46 + nameLen > b.length) throw notZip();
+      entries.push({
+        name: td.decode(b.subarray(p + 46, p + 46 + nameLen)),
+        flags: u16(b, p + 8), method: u16(b, p + 10), crc: u32(b, p + 16),
+        csize: u32(b, p + 20), usize: u32(b, p + 24), lho: u32(b, p + 42)
+      });
+      p += 46 + nameLen + extraLen + commLen;
+    }
+    if (p !== cdOff + cdSize) throw notZip();
+    return entries;
+  }
+
+  function readEntry(b, e) {
+    var damaged = function () { return RouteError('This file is damaged', 'A file inside the KMZ failed its integrity check. Export the route from the controller again.'); };
+    if (e.flags & 1) throw RouteError('This KMZ is password protected', 'Export the route again without encryption.');
+    if (e.usize > MAX_FILE_BYTES || e.csize > MAX_FILE_BYTES) throw RouteError('This file is too large', 'A route file inside the KMZ is bigger than any real Pilot 2 route.');
+    if (e.csize === 0xFFFFFFFF || e.usize === 0xFFFFFFFF) throw RouteError('This KMZ is too large for this tool', 'It uses the ZIP64 format, which Pilot 2 route files never need.');
+    var o = e.lho;
+    if (o + 30 > b.length || u32(b, o) !== 0x04034B50) throw damaged();
+    var start = o + 30 + u16(b, o + 26) + u16(b, o + 28);
+    if (start + e.csize > b.length) throw damaged();
+    var raw = b.subarray(start, start + e.csize), data;
+    if (e.method === 0) { if (e.csize !== e.usize) throw damaged(); data = raw; }
+    else if (e.method === 8) data = inflateRaw(raw, e.usize);
+    else throw RouteError('This KMZ uses an unsupported compression type', 'Export the route from the controller again.');
+    if (crc32(data) !== e.crc) throw damaged();
+    return data;
+  }
+
+  function decodeText(u8) {
+    var s = new TextDecoder('utf-8').decode(u8);
+    return s.charCodeAt(0) === 0xFEFF ? s.slice(1) : s;
+  }
+
+  function pickEntry(entries, base) {
+    var hits = entries.filter(function (e) {
+      var n = e.name.replace(/\\/g, '/').toLowerCase();
+      return n === base || n.slice(-(base.length + 1)) === '/' + base;
+    });
+    if (hits.length <= 1) return hits[0] || null;
+    throw RouteError('This KMZ holds more than one route', 'It contains ' + hits.length + ' copies of ' + base + '. A Pilot 2 export has exactly one. Export a single route from the controller and try again.');
+  }
+
+  /* Returns { templateText, waylinesText, kind } from whatever was dropped. */
+  function readInput(bytes) {
+    if (!bytes || !bytes.length) throw RouteError('This file is empty', 'Export the route from the controller again.');
+    if (bytes[0] === 0x50 && bytes[1] === 0x4B) {
+      var entries = listZip(bytes);
+      var t = pickEntry(entries, 'template.kml'), w = pickEntry(entries, 'waylines.wpml');
+      if (!t && !w) throw RouteError('No Pilot 2 route found in this file', 'A Pilot 2 route KMZ holds template.kml and waylines.wpml. This file has neither.');
+      return {
+        templateText: t ? decodeText(readEntry(bytes, t)) : null,
+        waylinesText: w ? decodeText(readEntry(bytes, w)) : null,
+        kind: 'kmz'
+      };
+    }
+    var text = decodeText(bytes);
+    if (text.replace(/^\s+/, '').charAt(0) !== '<') throw RouteError('This is not a route file', 'Drop the .kmz file that Pilot 2 exported.');
+    if (/executeHeight/.test(text)) return { templateText: null, waylinesText: text, kind: 'wpml' };
+    if (/templateType|heightMode|missionConfig/.test(text)) return { templateText: text, waylinesText: null, kind: 'kml' };
+    throw RouteError('This is not a Pilot 2 route', 'It is an XML or KML file, but it has none of the DJI route data inside. Drop the .kmz file that Pilot 2 exported.');
+  }
+
+  /* ───────────── XML helpers (namespace-agnostic: DJI has shipped several) ───────────── */
+  function parseXml(text, label) {
+    if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw RouteError('This file is not a normal Pilot 2 route', label + ' contains a document type declaration, which Pilot 2 never writes. Export the route from the controller again.');
+    var doc = new DOMParser().parseFromString(text, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length || !doc.documentElement || doc.documentElement.localName !== 'kml')
+      throw RouteError('This file is damaged', label + ' inside the route is not a valid route document. Export the route from the controller again.');
+    return doc;
+  }
+  function kids(el, name) {
+    var out = [];
+    for (var c = el.firstElementChild; c; c = c.nextElementSibling) if (c.localName === name) out.push(c);
+    return out;
+  }
+  function kid(el, name) { for (var c = el.firstElementChild; c; c = c.nextElementSibling) if (c.localName === name) return c; return null; }
+  var AMBIG = '\u0000ambiguous';
+  function txt(el, name) {
+    if (!el) return null;
+    var k = kids(el, name);
+    if (k.length > 1) return AMBIG;          /* never pick one of two conflicting values */
+    if (k.length && k[0].firstElementChild) return AMBIG;
+    return k.length ? k[0].textContent.trim() : null;
+  }
+  function all(doc, name) {
+    var out = [], list = doc.getElementsByTagName('*');
+    for (var i = 0; i < list.length; i++) if (list[i].localName === name) out.push(list[i]);
+    return out;
+  }
+  var NUM_RE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+  function num(s) { return (s != null && NUM_RE.test(s)) ? Number(s) : NaN; }
+  function idx(s) { return (s != null && /^\d{1,5}$/.test(s)) ? Number(s) : NaN; }
+  var PLAIN_RE = /^-?\d+(\.\d+)?$/;
+  function coordStr(tok, v) {
+    if (tok.charAt(0) === '+') tok = tok.slice(1);
+    if (PLAIN_RE.test(tok)) return tok;
+    return trimNum(v.toFixed(10));
+  }
+  function trimNum(s) {
+    if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+    return s === '-0' ? '0' : s;
+  }
+  function altStr(v) { return trimNum(v.toFixed(3)); }
+  function ftStr(m) { return trimNum((m * M_TO_FT).toFixed(1)); }
+
+  function parsePoint(pm) {
+    var pts = kids(pm, 'Point');
+    var c = pts.length === 1 ? (txt(pts[0], 'coordinates') || '') : AMBIG;
+    var tuples = c.replace(/\s*,\s*/g, ',').split(/\s+/).filter(Boolean);
+    var tok = tuples.length === 1 ? tuples[0].split(',').map(function (t) { return t.trim(); }) : [];
+    var lon = num(tok[0]), lat = num(tok[1]);
+    var ok = (tok.length === 2 || (tok.length === 3 && isFinite(num(tok[2])))) && isFinite(lon) && isFinite(lat);
+    return { ok: ok, lon: lon, lat: lat, lonStr: ok ? coordStr(tok[0], lon) : '', latStr: ok ? coordStr(tok[1], lat) : '' };
+  }
+  function turnOf(pm, globalMode, globalStraight) {
+    var tp = kid(pm, 'waypointTurnParam');
+    var useGlobal = txt(pm, 'useGlobalTurnParam') === '1';
+    var mode = (!useGlobal && tp && txt(tp, 'waypointTurnMode')) || globalMode || null;
+    var st = txt(pm, 'useStraightLine'); if (st == null || useGlobal) st = globalStraight;
+    return { mode: mode, straight: st };
+  }
+
+  function strays(doc, label) {
+    var inFolders = 0; all(doc, 'Folder').forEach(function (f) { inFolders += kids(f, 'Placemark').length; });
+    var nested = all(doc, 'Folder').some(function (f) { for (var p = f.parentNode; p && p.nodeType === 1; p = p.parentNode) if (p.localName === 'Folder') return true; return false; });
+    if (nested || all(doc, 'Placemark').length !== inFolders) throw RouteError('This route file is not laid out the way Pilot 2 writes it', label + ' holds a waypoint outside its route folder, so it may be incomplete. Export the route from the controller again.');
+  }
+  function show(v) { return v === AMBIG ? 'two conflicting values' : (v || 'nothing'); }
+
+  function parseTemplate(text) {
+    var doc = parseXml(text, 'template.kml');
+    var folders = all(doc, 'Folder').map(function (f) {
+      var csAll = kids(f, 'waylineCoordinateSysParam'), cs = csAll[0] || null;
+      var gHf = txt(f, 'globalHeight'), gHc = cs ? txt(cs, 'globalHeight') : null;
+      var gH = (gHf != null && gHc != null && num(gHf) !== num(gHc)) ? NaN : num(gHf != null ? gHf : gHc);
+      var gTurn = txt(f, 'globalWaypointTurnMode'), gStraight = txt(f, 'globalUseStraightLine');
+      var pts = [];
+      kids(f, 'Placemark').forEach(function (pm) {
+        var p = parsePoint(pm);
+        var ownT = txt(pm, 'height'), own = num(ownT), ug = txt(pm, 'useGlobalHeight');
+        p.index = idx(txt(pm, 'index'));
+        p.h = (ug === AMBIG || ownT === AMBIG) ? NaN : ug === '1' ? gH : own;
+        var t = turnOf(pm, gTurn, gStraight); p.turn = t.mode; p.straight = t.straight;
+        pts.push(p);
+      });
+      return {
+        type: txt(f, 'templateType'), templateId: txt(f, 'templateId'),
+        heightMode: csAll.length > 1 ? AMBIG : (cs ? txt(cs, 'heightMode') : null),
+        speed: num(txt(f, 'autoFlightSpeed')), points: pts
+      };
+    });
+    strays(doc, 'template.kml');
+    return { folders: folders, mission: parseMission(doc) };
+  }
+
+  function parseWaylines(text) {
+    var doc = parseXml(text, 'waylines.wpml');
+    var folders; folders = all(doc, 'Folder').map(function (f) {
+      var pts = [];
+      kids(f, 'Placemark').forEach(function (pm) {
+        var p = parsePoint(pm);
+        p.index = idx(txt(pm, 'index'));
+        p.h = num(txt(pm, 'executeHeight'));
+        p.speed = num(txt(pm, 'waypointSpeed'));
+        var t = turnOf(pm, null, null); p.turn = t.mode; p.straight = t.straight;
+        pts.push(p);
+      });
+      return {
+        templateId: txt(f, 'templateId'), waylineId: txt(f, 'waylineId'),
+        execMode: txt(f, 'executeHeightMode'),
+        speed: num(txt(f, 'autoFlightSpeed')), duration: num(txt(f, 'duration')), points: pts
+      };
+    });
+    strays(doc, 'waylines.wpml');
+    if (folders.some(function (f) { return !f.points.length; })) folders = [];
+    return { folders: folders, mission: parseMission(doc) };
+  }
+
+  var DRONES = { '60': 'Matrice 300 RTK', '89': 'Matrice 350 RTK', '67:0': 'Matrice 30', '67:1': 'Matrice 30T', '67': 'Matrice 30 Series',
+    '77:0': 'Mavic 3E', '77:1': 'Mavic 3T', '77:2': 'Mavic 3M', '77': 'Mavic 3 Enterprise', '91:0': 'Matrice 3D', '91:1': 'Matrice 3TD', '91': 'Matrice 3D Series',
+    '99:0': 'Matrice 4E', '99:1': 'Matrice 4T', '99': 'Matrice 4 Series', '100:0': 'Matrice 4D', '100:1': 'Matrice 4TD', '100': 'Matrice 4D Series' };
+  function parseMission(doc) {
+    var mc = all(doc, 'missionConfig')[0]; if (!mc) return { takeoff: null, drone: null };
+    var takeoff = null, ref = txt(mc, 'takeOffRefPoint');
+    if (ref) {
+      var t = ref.split(/[\s,]+/).filter(Boolean), lat = num(t[0]), lon = num(t[1]), alt = num(t[2]);
+      if (isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(Math.abs(lat) < 1e-9 && Math.abs(lon) < 1e-9))
+        takeoff = { lat: lat, lon: lon, alt: isFinite(alt) ? alt : null };
+    }
+    var di = kid(mc, 'droneInfo'), drone = null;
+    if (di) { var e = txt(di, 'droneEnumValue'), s = txt(di, 'droneSubEnumValue'); drone = DRONES[e + ':' + s] || DRONES[e] || null; }
+    return { takeoff: takeoff, drone: drone };
+  }
+
+  /* ───────────── Geometry ───────────── */
+  var R_EARTH = 6371008.8, RAD = Math.PI / 180;
+  function groundDist(a, b) {
+    var dLat = (b.lat - a.lat) * RAD, dLon = (b.lon - a.lon) * RAD;
+    if (dLon > Math.PI) dLon -= 2 * Math.PI; else if (dLon < -Math.PI) dLon += 2 * Math.PI;
+    var s = Math.sin(dLat / 2), t = Math.sin(dLon / 2);
+    var h = s * s + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * t * t;
+    return 2 * R_EARTH * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+
+  /* ───────────── Ordering and validation ───────────── */
+  function orderPoints(pts, checks, label) {
+    var n = pts.length, haveIdx = pts.filter(function (p) { return isFinite(p.index); }).length;
+    if (haveIdx === 0) { checks.push({ level: 'block', title: 'The waypoints have no usable order numbers', detail: 'Pilot 2 numbers every waypoint. The ' + label + ' has none that can be read, so the flight order cannot be trusted. Export the route again.' }); return null; }
+    if (haveIdx !== n) { checks.push({ level: 'block', title: 'Some waypoints have no order number', detail: (n - haveIdx) + ' of ' + n + ' waypoints in the ' + label + ' are missing their index, so the flight order cannot be trusted.' }); return null; }
+    var seen = {}, i;
+    for (i = 0; i < n; i++) {
+      var ix = pts[i].index;
+      if (ix !== Math.floor(ix) || ix < 0) { checks.push({ level: 'block', title: 'A waypoint has an invalid order number', detail: 'An index in the ' + label + ' is not a whole number.' }); return null; }
+      if (seen[ix]) { checks.push({ level: 'block', title: 'Two waypoints share the same order number', detail: 'Index ' + ix + ' appears twice in the ' + label + ', so the flight order cannot be trusted.' }); return null; }
+      seen[ix] = 1;
+    }
+    var sorted = pts.slice().sort(function (a, b) { return a.index - b.index; });
+    if (sorted[0].index !== 0) { checks.push({ level: 'block', title: 'The first waypoint is missing from the route', detail: 'Pilot 2 numbers waypoints from 0, but the ' + label + ' starts at ' + sorted[0].index + '. One or more waypoints at the start are gone. Export the route again.' }); return null; }
+    for (i = 1; i < n; i++) if (sorted[i].index !== sorted[i - 1].index + 1) {
+      checks.push({ level: 'block', title: 'A waypoint is missing from the route', detail: 'The order numbers jump from ' + sorted[i - 1].index + ' to ' + sorted[i].index + ' in the ' + label + '. A waypoint in between is gone. Export the route again.' });
+      return null;
+    }
+    return sorted;
+  }
+
+  function validatePoints(pts, checks) {
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i], wp = 'Waypoint ' + (i + 1);
+      if (!p.ok) { checks.push({ level: 'block', title: wp + ' has no readable location', detail: 'Its coordinates in the file are not valid numbers.' }); return false; }
+      if (Math.abs(p.lat) > 90 || Math.abs(p.lon) > 180) { checks.push({ level: 'block', title: wp + ' is not a real location', detail: 'Latitude ' + p.lat + ', longitude ' + p.lon + ' is outside the globe.' }); return false; }
+      if (Math.abs(p.lat) < 1e-9 && Math.abs(p.lon) < 1e-9) { checks.push({ level: 'block', title: wp + ' sits at 0°, 0°', detail: 'That is an empty placeholder location in the ocean, not a real waypoint.' }); return false; }
+    }
+    return true;
+  }
+
+  var HEIGHT_REFS = {
+    takeoff: { short: 'above takeoff', long: 'above the spot where the drone took off when the route was built', kmlMode: 'relativeToGround' },
+    msl: { short: 'above sea level', long: 'above sea level (EGM96)', kmlMode: 'absolute' },
+    agl: { short: 'above ground', long: 'above the ground directly below each waypoint', kmlMode: 'relativeToGround' },
+    ellipsoid: { short: 'ellipsoid height', long: 'above the WGS84 ellipsoid, which is not sea level', kmlMode: 'absolute' }
+  };
+
+  function samePlace(a, b) { return Math.abs(a.lat - b.lat) <= 1e-7 && Math.abs(a.lon - b.lon) <= 1e-7; }
+
+  /* Build one route from a waylines folder and/or its template folder. */
+  function buildRoute(wf, tf, mission, haveBoth) {
+    var checks = [], r = { checks: checks, blocked: false, points: [], heightRef: null, takeoff: mission.takeoff, drone: mission.drone, stats: {}, closed: false, id: (wf && wf.waylineId) || (tf && tf.templateId) || '0' };
+    var fail = function () { r.blocked = true; return r; };
+
+    if (tf && !tf.type) checks.push({ level: 'warn', title: 'The file does not say what kind of route this is', detail: 'It was treated as a waypoint route. If it is a mapping survey, do not import it as a path.' });
+    if (tf && tf.type && tf.type !== 'waypoint') {
+      checks.push({ level: 'block', title: 'This is a mapping route, not a waypoint route', detail: 'Pilot 2 built it as an area survey (' + show(tf.type) + '). In FlytBase, create it as a Grid mission instead of importing a line.' });
+      return fail();
+    }
+    if ((wf && wf.execMode === 'realTimeFollowSurface') || (tf && tf.heightMode === 'realTimeFollowSurface')) {
+      checks.push({ level: 'block', title: 'This route follows the terrain in real time', detail: 'Its heights are decided by the drone during flight, so there are no fixed heights to carry over.' });
+      return fail();
+    }
+
+    if ((tf && (tf.heightMode === AMBIG || tf.templateId === AMBIG || tf.type === AMBIG)) || (wf && wf.templateId === AMBIG)) {
+      checks.push({ level: 'block', title: 'This route file contradicts itself', detail: 'A setting that should appear once appears twice with different values, so the file cannot be trusted. Export the route from the controller again.' });
+      return fail();
+    }
+    if (wf && wf.points.some(function (p) { return !isFinite(p.h); })) {
+      checks.push({ level: 'block', title: 'A waypoint in the flight file has no height', detail: 'The flight file does not give one clear, readable height for every waypoint, so it is treated as damaged. Export the route again.' });
+      return fail();
+    }
+    var wPts = wf ? orderPoints(wf.points, checks, 'flight file') : null;
+    if (wf && !wPts) return fail();
+    var tChecks = [], tPts = tf ? orderPoints(tf.points, wf ? tChecks : checks, 'route template') : null;
+    if (tf && !tPts && !wf) return fail();
+
+    var src = wPts || tPts;
+    if (!validatePoints(src, checks)) return fail();
+    if (src.length < 2) { checks.push({ level: 'block', title: 'This route has fewer than 2 waypoints', detail: 'A line needs at least two waypoints.' }); return fail(); }
+    if (src.length > MAX_WAYPOINTS) { checks.push({ level: 'block', title: 'This route has too many waypoints', detail: 'More than ' + MAX_WAYPOINTS + ' waypoints.' }); return fail(); }
+
+    /* Do the two files inside the KMZ agree on where the waypoints are? */
+    var tMatches = false;
+    if (wPts && tPts) {
+      if (tPts.length === wPts.length && tPts.every(function (p, i) { return p.ok && samePlace(p, wPts[i]); })) tMatches = true;
+      else checks.push({ level: 'warn', title: 'The two files inside this KMZ do not match', detail: 'The route template lists ' + tPts.length + ' waypoints and the flight file lists ' + wPts.length + ', or they sit in different places. This tool uses the flight file, which is what the drone actually flies. Check the route in FlytBase carefully.' });
+    } else if (wf && tf && !tPts) {
+      checks.push({ level: 'warn', title: 'The route template could not be cross-checked', detail: 'Its waypoint numbering is broken, so only the flight file was used.' });
+    }
+
+    if (tMatches && tPts.some(function (p) { return !isFinite(p.h); })) {
+      checks.push({ level: 'block', title: 'A waypoint in the route template has no height', detail: 'The route template does not give one clear, readable height for every waypoint, so the two files cannot be checked against each other. Export the route again.' });
+      return fail();
+    }
+    if (wf && tf && wf.execMode === 'relativeToStartPoint' && tf.heightMode === 'aboveGroundLevel')
+      checks.push({ level: 'warn', title: 'The two files measure height differently', detail: 'The route template uses height above ground and the flight file uses height above takeoff, so their heights could not be compared. The KML uses the flight file values, which are what the drone flies.' });
+    /* Heights: choose the reference and never guess. */
+    var hs, ref, tMode = tf ? tf.heightMode : null;
+    if (wPts) {
+      var em = wf.execMode;
+      if (em === 'relativeToStartPoint') { hs = wPts.map(function (p) { return p.h; }); ref = 'takeoff'; }
+      else if (em === 'WGS84') {
+        if (tMatches && tMode === 'EGM96') { hs = tPts.map(function (p) { return p.h; }); ref = 'msl'; }
+        else if (tMatches && tMode === 'aboveGroundLevel') { hs = tPts.map(function (p) { return p.h; }); ref = 'agl'; }
+        else if (tf && tMode !== 'EGM96' && tMode !== 'aboveGroundLevel') {
+          checks.push({ level: 'block', title: 'The two files inside this KMZ disagree about heights', detail: 'The flight file uses ellipsoid heights but the route template says "' + show(tMode) + '". Pilot 2 does not write that combination, so the heights cannot be trusted. Export the route again.' });
+          return fail();
+        }
+        else { hs = wPts.map(function (p) { return p.h; }); ref = 'ellipsoid'; }
+      } else {
+        checks.push({ level: 'block', title: 'The height reference in this route is not recognised', detail: 'The flight file says "' + show(em) + '". Without knowing what the heights are measured from, converting them would be a guess.' });
+        return fail();
+      }
+    } else {
+      hs = tPts.map(function (p) { return p.h; });
+      if (tMode === 'relativeToStartPoint') ref = 'takeoff';
+      else if (tMode === 'EGM96') ref = 'msl';
+      else if (tMode === 'aboveGroundLevel') ref = 'agl';
+      else {
+        checks.push({ level: 'block', title: 'The height reference in this route is not recognised', detail: 'The route template says "' + show(tMode) + '". Without knowing what the heights are measured from, converting them would be a guess.' });
+        return fail();
+      }
+    }
+    for (var i = 0; i < hs.length; i++) {
+      if (!isFinite(hs[i])) { checks.push({ level: 'block', title: 'Waypoint ' + (i + 1) + ' has no height', detail: 'The file does not give one clear, readable height for it.' }); return fail(); }
+      if (hs[i] < -1000 || hs[i] > 10000) { checks.push({ level: 'block', title: 'Waypoint ' + (i + 1) + ' has an impossible height', detail: 'The file says ' + hs[i] + ' m. No drone route has that height, so the file is treated as damaged.' }); return fail(); }
+    }
+    r.heightRef = ref;
+
+    /* Cross-check heights between the two files. */
+    var heightsAgree = null;
+    if (wPts && tMatches && tPts.every(function (p) { return isFinite(p.h); }) && wPts.every(function (p) { return isFinite(p.h); })) {
+      var bad = [], tol, k;
+      if (wf.execMode === 'relativeToStartPoint' && tMode === 'relativeToStartPoint') {
+        tol = 0.05; for (k = 0; k < wPts.length; k++) if (Math.abs(wPts[k].h - tPts[k].h) > tol) bad.push(k + 1);
+        heightsAgree = !bad.length;
+      } else if (tMode !== 'aboveGroundLevel' && tMode) {
+        tol = 1.0; var off = wPts[0].h - tPts[0].h;
+        for (k = 1; k < wPts.length; k++) if (Math.abs((wPts[k].h - tPts[k].h) - off) > tol) bad.push(k + 1);
+        heightsAgree = !bad.length;
+      }
+      if (heightsAgree === false) checks.push({ level: 'warn', title: 'Heights differ between the two files in this KMZ', detail: 'Waypoint' + (bad.length > 1 ? 's ' : ' ') + listNums(bad) + ' ha' + (bad.length > 1 ? 've' : 's') + ' a different height in the route template than in the flight file. The KML uses the ' + (wf.execMode === 'relativeToStartPoint' ? 'flight file' : 'route template') + ' values. Compare them with what you see in Pilot 2.' });
+    }
+
+    /* Assemble the final waypoint list. */
+    var pts = src.map(function (p, i) {
+      var t = (tMatches ? tPts[i] : null);
+      return { n: i + 1, lat: p.lat, lon: p.lon, latStr: p.latStr, lonStr: p.lonStr, h: hs[i],
+        turn: p.turn || (t && t.turn) || null, straight: p.straight != null ? p.straight : (t ? t.straight : null), speed: isFinite(p.speed) ? p.speed : null };
+    });
+    r.points = pts;
+
+    /* Passing checks, in plain words. */
+    if (haveBoth && tMatches) checks.unshift({ level: 'pass', title: 'Both files inside the KMZ agree', detail: 'The route template and the flight file list the same ' + pts.length + ' waypoints in the same places' + (heightsAgree ? ', at the same heights.' : '.') });
+    else if (!haveBoth) checks.unshift({ level: 'warn', title: 'One of the two route files is missing', detail: 'A Pilot 2 KMZ holds a route template and a flight file, and this tool compares them against each other. Only the ' + (wf ? 'flight file' : 'route template') + ' was found, so that cross-check was skipped' + (wf ? ' and the route type could not be confirmed' : '') + '. Compare every waypoint in FlytBase, or export the route again.' });
+    checks.push({ level: 'pass', title: pts.length + ' waypoints, in flight order, none missing', detail: 'Order numbers run without a gap or a repeat.' });
+    checks.push({ level: 'pass', title: 'Every waypoint is a valid location with a height', detail: 'All coordinates are real places on the globe and every height is a readable number.' });
+
+    /* Stats and route-shape notes. */
+    var dist = 0, legs = [], dup = [], maxLeg = 0, maxLegAt = 0, time = 0, timeOk = true, spLo = Infinity, spHi = -Infinity;
+    for (i = 1; i < pts.length; i++) {
+      var d = groundDist(pts[i - 1], pts[i]); legs.push(d); dist += d;
+      if (d > maxLeg) { maxLeg = d; maxLegAt = i; }
+      if (d < 0.05 && Math.abs(pts[i].h - pts[i - 1].h) < 0.05) dup.push(i + 1);
+      var sp = pts[i - 1].speed || (wf && isFinite(wf.speed) ? wf.speed : (tf && isFinite(tf.speed) ? tf.speed : null));
+      if (sp && sp > 0) { time += Math.sqrt(d * d + Math.pow(pts[i].h - pts[i - 1].h, 2)) / sp; spLo = Math.min(spLo, sp); spHi = Math.max(spHi, sp); } else timeOk = false;
+    }
+    var maxH = -Infinity, minH = Infinity;
+    pts.forEach(function (p) { if (p.h > maxH) maxH = p.h; if (p.h < minH) minH = p.h; });
+    r.stats = { distM: dist, legs: legs, maxH: maxH, minH: minH, speedLo: timeOk ? spLo : null, speedHi: timeOk ? spHi : null,
+      durationS: (wf && isFinite(wf.duration) && wf.duration > 0) ? wf.duration : (timeOk ? time : null) };
+    r.closed = pts.length >= 3 && groundDist(pts[0], pts[pts.length - 1]) < 0.1;
+
+    if (ref === 'ellipsoid') checks.push({ level: 'warn', title: 'Heights are ellipsoid heights, not sea level', detail: 'This file only holds heights above the WGS84 ellipsoid. That differs from sea level by tens of feet or more, and by a different amount in every region. Do not type these numbers into FlytBase as sea-level or above-ground heights. Set every height by hand in FlytBase.' });
+    if ((ref === 'takeoff' || ref === 'agl') && minH < 0) checks.push({ level: 'warn', title: 'Some waypoints are below ' + (ref === 'takeoff' ? 'the takeoff point' : 'ground level'), detail: 'The lowest waypoint is ' + fmtFt(minH) + ' ' + HEIGHT_REFS[ref].short + '. Confirm that is intended.' });
+    if ((ref === 'takeoff' || ref === 'agl') && maxH > 121.92) checks.push({ level: 'warn', title: 'The route climbs above 400 ft', detail: 'The highest waypoint is ' + fmtFt(maxH) + ' ' + HEIGHT_REFS[ref].short + '. Confirm that fits your approval and airspace.' });
+    var curved = pts.filter(function (p) { return p.turn === 'coordinateTurn' || p.turn === 'toPointAndStopWithContinuityCurvature' || p.turn === 'toPointAndPassWithContinuityCurvature'; }).map(function (p) { return p.n; });
+    if (curved.length) checks.push({ level: 'warn', title: 'Pilot 2 flew curved turns on this route', detail: curved.length + ' of ' + pts.length + ' waypoints use a curved or rounded turn. The KML holds straight lines from waypoint to waypoint, so the drone will pass corners differently than it did in Pilot 2. Check clearance at every corner.' });
+    if (r.closed) checks.push({ level: 'warn', title: 'The route ends exactly where it starts', detail: 'FlytBase can reject a closed shape for a path mission. If the import fails, move the last waypoint a few feet in Pilot 2 and export again.' });
+    if (dup.length) checks.push({ level: 'info', title: dup.length + ' waypoint' + (dup.length > 1 ? 's sit' : ' sits') + ' on top of the one before', detail: 'Waypoint' + (dup.length > 1 ? 's ' : ' ') + listNums(dup) + ': same spot and same height as the previous waypoint. Kept as-is. FlytBase may merge ' + (dup.length > 1 ? 'them' : 'it') + ', so compare the waypoint count after import.' });
+    if (maxLeg > 5000) checks.push({ level: 'warn', title: 'One leg is ' + fmtMi(maxLeg) + ' long', detail: 'Waypoint ' + maxLegAt + ' to ' + (maxLegAt + 1) + '. Confirm that is a real leg and not a misplaced waypoint.' });
+    if (r.takeoff && groundDist(r.takeoff, pts[0]) > 20000) checks.push({ level: 'warn', title: 'The route starts ' + fmtMi(groundDist(r.takeoff, pts[0])) + ' from its planned takeoff point', detail: 'Confirm this is the route you meant to convert.' });
+    return r;
+  }
+
+  function listNums(a) { return a.length <= 8 ? a.join(', ') : a.slice(0, 8).join(', ') + ' and ' + (a.length - 8) + ' more'; }
+  function fmtFt(m) { return Math.round(m * M_TO_FT).toLocaleString('en-US') + ' ft'; }
+  function fmtMi(m) { return (m / 1609.344).toFixed(1) + ' mi'; }
+
+  /* Full analysis of the dropped file. Returns { routes, kind }. Throws RouteError for unreadable files. */
+  function analyze(input) {
+    var T = input.templateText != null ? parseTemplate(input.templateText) : null;
+    var Wl = input.waylinesText != null ? parseWaylines(input.waylinesText) : null;
+    var routes = [], mission;
+    if (Wl && !Wl.folders.length) throw RouteError('The flight file inside this KMZ is empty', 'waylines.wpml is there but holds no waypoints. Export the route from the controller again.');
+    if (T && !T.folders.length) throw RouteError('The route template inside this KMZ is empty', 'template.kml is there but holds no route. Export the route from the controller again.');
+    if (Wl && Wl.folders.length) {
+      mission = (T && T.mission.takeoff) ? { takeoff: T.mission.takeoff, drone: T.mission.drone || Wl.mission.drone } : { takeoff: Wl.mission.takeoff, drone: (T && T.mission.drone) || Wl.mission.drone };
+      Wl.folders.forEach(function (wf, i) {
+        var tf = null;
+        if (T) {
+          var byId = T.folders.filter(function (f) { return f.templateId != null && f.templateId === wf.templateId; });
+          tf = byId.length === 1 ? byId[0] : (T.folders.length === 1 && Wl.folders.length === 1 ? T.folders[0] : null);
+        }
+        if (T && !tf) throw RouteError('The two files inside this KMZ do not belong together', 'The route template and the flight file carry different route IDs, so they cannot be checked against each other. Export the route from the controller again.');
+        routes.push(buildRoute(wf, tf, mission, !!T));
+      });
+    } else if (T && T.folders.length) {
+      T.folders.forEach(function (tf) { routes.push(buildRoute(null, tf, T.mission, false)); });
+    }
+    routes = routes.filter(function (r) { return r.blocked || r.points.length; });
+    if (!routes.length) throw RouteError('No waypoints found in this route', 'The file opened, but it holds no waypoints. Open the route in Pilot 2, confirm it has waypoints, and export it again.');
+    return { routes: routes, kind: input.kind };
+  }
+
+  /* ───────────── KML writer ───────────── */
+  function xmlEsc(s) { return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  /* Exactly one placemark: a single line through every waypoint, in flight order. FlytBase rejects files with more than one placemark. */
+  function buildKml(route, opts) {
+    if (!route || route.blocked || !route.points.length) throw RouteError('This route cannot be converted', 'It did not pass the safety checks.');
+    opts = opts || {};
+    var pts = route.points, mode = HEIGHT_REFS[route.heightRef].kmlMode;
+    var expected = pts.map(function (p) { return { lon: p.lonStr, lat: p.latStr, alt: altStr(p.h) }; });
+    var name = xmlEsc(opts.name || 'Route'), lo = Infinity, hi = -Infinity;
+    pts.forEach(function (p) { lo = Math.min(lo, p.h); hi = Math.max(hi, p.h); });
+    var lines = expected.map(function (e) { return '          ' + e.lon + ',' + e.lat + ',' + e.alt; });
+    var kml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<kml xmlns="http://www.opengis.net/kml/2.2">\n' +
+      '  <Document>\n' +
+      '    <name>' + name + '</name>\n' +
+      '    <description>' + xmlEsc(pts.length + ' waypoints. Heights are measured ' + HEIGHT_REFS[route.heightRef].long + ', from ' + ftStr(lo) + ' ft to ' + ftStr(hi) + ' ft. The coordinate values in this file are in meters, because the KML format requires meters.' + (opts.source ? ' Converted from ' + opts.source + '.' : '')) + '</description>\n' +
+      '    <Placemark>\n' +
+      '      <name>' + name + '</name>\n' +
+      '      <LineString>\n' +
+      '        <altitudeMode>' + mode + '</altitudeMode>\n' +
+      '        <coordinates>\n' + lines.join('\n') + '\n        </coordinates>\n' +
+      '      </LineString>\n' +
+      '    </Placemark>\n' +
+      '  </Document>\n' +
+      '</kml>\n';
+    return { kml: kml, expected: expected, points: pts };
+  }
+
+  /* Read the finished KML back as a stranger would and compare it, value by value, with the source route. */
+  function verifyKml(kml, built) {
+    var problems = [], doc;
+    try { doc = new DOMParser().parseFromString(kml, 'application/xml'); } catch (e) { doc = null; }
+    if (!doc || doc.getElementsByTagName('parsererror').length) return { ok: false, count: 0, problems: ['The KML is not valid XML.'] };
+    var ls = doc.getElementsByTagName('LineString'), pm = doc.getElementsByTagName('Point');
+    if (ls.length !== 1) problems.push('Expected one line, found ' + ls.length + '.');
+    ['Polygon', 'LinearRing', 'MultiGeometry', 'Folder'].forEach(function (t) { if (doc.getElementsByTagName(t).length) problems.push('Unexpected ' + t + ' in the KML.'); });
+    var tuples = [];
+    if (ls.length) {
+      var c = ls[0].getElementsByTagName('coordinates');
+      if (c.length !== 1) problems.push('Line has no coordinate list.');
+      else tuples = c[0].textContent.trim().split(/\s+/).filter(Boolean);
+    }
+    var n = built.expected.length;
+    if (tuples.length !== n) problems.push('The line holds ' + tuples.length + ' waypoints, the route has ' + n + '.');
+    if (pm.length) problems.push('The KML holds ' + pm.length + ' point markers; FlytBase accepts one placemark only.');
+    if (doc.getElementsByTagName('Placemark').length !== 1) problems.push('The KML must hold exactly one placemark.');
+    function same(text, i) {
+      var t = text.split(','), e = built.expected[i], p = built.points[i];
+      if (t.length !== 3 || t[0] !== e.lon || t[1] !== e.lat || t[2] !== e.alt) return false;
+      return Math.abs(Number(t[0]) - p.lon) <= 1e-9 && Math.abs(Number(t[1]) - p.lat) <= 1e-9 && Math.abs(Number(t[2]) - p.h) <= 0.0006;
+    }
+    for (var i = 0; i < Math.min(tuples.length, n); i++) if (!same(tuples[i], i)) problems.push('Waypoint ' + (i + 1) + ' on the line does not match the original.');
+    return { ok: problems.length === 0 && n > 0, count: tuples.length, problems: problems };
+  }
+
+  /* Minimal ZIP writer (stored, no compression) for handing over several KMLs at once. */
+  function makeZip(files) {
+    var enc = new TextEncoder(), parts = [], central = [], off = 0;
+    function hdr(sig, f, extra) {
+      var b = new Uint8Array(extra), v = new DataView(b.buffer); v.setUint32(0, sig, true); return { b: b, v: v };
+    }
+    files.forEach(function (f) {
+      var name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+      var l = hdr(0x04034B50, f, 30); l.v.setUint16(4, 20, true); l.v.setUint16(6, 0x0800, true); l.v.setUint16(8, 0, true); l.v.setUint16(10, 0, true); l.v.setUint16(12, 0x21, true);
+      l.v.setUint32(14, crc, true); l.v.setUint32(18, data.length, true); l.v.setUint32(22, data.length, true); l.v.setUint16(26, name.length, true);
+      var c = hdr(0x02014B50, f, 46); c.v.setUint16(4, 20, true); c.v.setUint16(6, 20, true); c.v.setUint16(8, 0x0800, true); c.v.setUint16(14, 0x21, true);
+      c.v.setUint32(16, crc, true); c.v.setUint32(20, data.length, true); c.v.setUint32(24, data.length, true); c.v.setUint16(28, name.length, true); c.v.setUint32(42, off, true);
+      parts.push(l.b, name, data); central.push(c.b, name); off += 30 + name.length + data.length;
+    });
+    var cdSize = central.reduce(function (a, b) { return a + b.length; }, 0);
+    var e = hdr(0x06054B50, null, 22); e.v.setUint16(8, files.length, true); e.v.setUint16(10, files.length, true); e.v.setUint32(12, cdSize, true); e.v.setUint32(16, off, true);
+    var all = parts.concat(central, [e.b]), out = new Uint8Array(off + cdSize + 22), p = 0;
+    all.forEach(function (b) { out.set(b, p); p += b.length; });
+    return out;
+  }
+
+  /* One-call pipeline. */
+  function load(bytes) { return analyze(readInput(bytes)); }
+
+  return { load: load, makeZip: makeZip, readInput: readInput, analyze: analyze, buildKml: buildKml, verifyKml: verifyKml,
+    crc32: crc32, inflateRaw: inflateRaw, listZip: listZip, readEntry: readEntry, groundDist: groundDist,
+    HEIGHT_REFS: HEIGHT_REFS, M_TO_FT: M_TO_FT, altStr: altStr };
+})();
+</script>
 <script>
 "use strict";
 /* ---------- Fleet: manufacturer ratings (imperial) ---------- */
@@ -932,12 +1706,12 @@ document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState=
 
 /* ---------- Tabs ---------- */
 function showTab(t){
-  if(t!=="l3") t = "wx";
-  $("pgWx").hidden = t!=="wx"; $("pgL3").hidden = t!=="l3";
+  if(t!=="l3" && t!=="rt") t = "wx";
+  $("pgWx").hidden = t!=="wx"; $("pgL3").hidden = t!=="l3"; $("pgRt").hidden = t!=="rt";
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.tab===t));
   document.querySelectorAll("#tabs button").forEach(b=>{ if(b.dataset.tab===t) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
   store.set("tab", t); closeSheets(); window.scrollTo(0,0);
-  if(t==="l3") renderL3(); else if(!S.loc && showTab.ready){ drawSaved(); openSheet("locSheet"); }
+  if(t==="l3") renderL3(); else if(t==="wx" && !S.loc && showTab.ready){ drawSaved(); openSheet("locSheet"); }
 }
 $("tabs").addEventListener("click", e=>{ const b = e.target.closest("button"); if(b) showTab(b.dataset.tab); });
 
@@ -1144,12 +1918,388 @@ $("l3hQ").addEventListener("click", ()=>l3Info(L3.job==="line"? "Height above th
 $("l3priQ").addEventListener("click", ()=>l3Info("Accuracy or detail", L3.pri==="det"? "Most detail" : "Best accuracy", "", [["Best accuracy", "The settings DJI's accuracy numbers are based on. Use it any time you'll measure from the scan or compare it to a model."], ["Most detail", "Packs in more points and scans from more angles, so it shows more of the sides. DJI says it is a little less accurate. Good for a scan you mainly want to look at."]]));
 $("l3nums").addEventListener("click", e=>{ const b = e.target.closest("button"); if(!b) return; const n = l3Nums[+b.dataset.n]; l3Info(n.label, n.val, n.unit, n.detail); });
 
+/* ---------- Routes tab: Pilot 2 KMZ to FlytBase KML. Files are read in the browser and never sent anywhere. ---------- */
+(function () {
+  'use strict';
+  var C = RouteCore, FT = C.M_TO_FT;
+  var host = document.getElementById('kz'), kzRoot = host.attachShadow({ mode: 'open' });
+  kzRoot.appendChild(document.getElementById('kzT').content.cloneNode(true));
+  var $ = function (id) { return kzRoot.getElementById(id); };
+  var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches, picking = false;
+  if (touch) $('file').removeAttribute('accept');   /* phones grey out .kmz when a filter is set; the engine checks every file anyway */
+  var MODE = { takeoff: 'above takeoff point', msl: 'above sea level (EGM96)', agl: 'above ground (AGL)', ellipsoid: 'WGS84 ellipsoid' };
+  var items = [];      /* one per route: { source, out, route, built, verify, problems:[{level,title,detail}], ok } */
+
+  /* File-derived text only ever enters the page through textContent. */
+  function el(tag, attrs) {
+    var svg = tag === 'svg' || tag === 'polyline' || tag === 'circle' || tag === 'path' || tag === 'text' || tag === 'g' || tag === 'line' || tag === 'defs' || tag === 'linearGradient' || tag === 'stop';
+    var n = svg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
+    for (var k in (attrs || {})) { if (attrs[k] == null) continue; if (k === 'text') n.textContent = attrs[k]; else n.setAttribute(k, attrs[k]); }
+    for (var i = 2; i < arguments.length; i++) { var c = arguments[i]; if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }
+    return n;
+  }
+  function baseName(n) {
+    n = String(n || '').replace(/[\\/:*?"<>|\u0000-\u001F]+/g, ' ');
+    while (/\.(kmz|kml|wpml|zip)\s*$/i.test(n)) n = n.replace(/\.(kmz|kml|wpml|zip)\s*$/i, '');
+    n = n.replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 120).replace(/[. ]+$/, '');
+    if (!n || /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(n)) n = ('Route ' + n).trim();
+    return n;
+  }
+  function ftS(m) { return Math.round(m * FT).toLocaleString('en-US'); }
+
+  /* Convert one dropped file into one or more items. Never throws. */
+  function convert(name, bytes) {
+    var out = [];
+    try {
+      var a = C.load(bytes);
+      a.routes.forEach(function (r, i) {
+        var it = { source: name, route: r, problems: r.checks.filter(function (c) { return c.level !== 'pass'; }), ok: false,
+          label: a.routes.length > 1 ? baseName(name) + ' - route ' + (i + 1) : baseName(name) };
+        if (!r.blocked) {
+          it.built = C.buildKml(r, { name: it.label, source: name });
+          it.verify = C.verifyKml(it.built.kml, it.built);
+          if (it.verify.ok) it.ok = true;
+          else it.problems = [{ level: 'block', title: 'Self-check failed, so no KML was made', detail: 'The finished KML was read back and did not match the source route. ' + it.verify.problems.slice(0, 2).join(' ') }];
+        }
+        out.push(it);
+      });
+    } catch (e) {
+      out.push({ source: name, label: baseName(name), route: null, ok: false, problems: [(e && e.isRouteError) ? { level: 'block', title: e.title, detail: e.detail }
+        : { level: 'block', title: 'This file could not be read', detail: 'Something unexpected went wrong while reading it, so nothing was converted. Export the route from the controller again.' }] });
+    }
+    return out;
+  }
+
+  function nameOutputs() {
+    var used = {};
+    items.forEach(function (it) {
+      if (!it.ok) return;
+      var b = it.label, n = b, k = 2;
+      while (used[n.toLowerCase()]) n = b + ' (' + (k++) + ')';
+      used[n.toLowerCase()] = 1; it.out = n + '.kml';
+    });
+  }
+
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var RADG = Math.PI / 180;
+
+  /* Flat top-down projection of a route into a w x h box. */
+  function project(p, w, h, pad) {
+    var la = 0; p.forEach(function (q) { la += q.lat; }); la /= p.length;
+    var kx = Math.cos(la * RADG), xs = p.map(function (q) { var d = q.lon - p[0].lon; if (d > 180) d -= 360; if (d < -180) d += 360; return d * kx; }), ys = p.map(function (q) { return q.lat; });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    var sc = Math.min((w - 2 * pad) / ((x1 - x0) || 1e-9), (h - 2 * pad) / ((y1 - y0) || 1e-9)); if (!isFinite(sc) || sc > 1e12) sc = 0;
+    return xs.map(function (x, i) { return [w / 2 + (x - (x0 + x1) / 2) * sc, h / 2 - (ys[i] - (y0 + y1) / 2) * sc]; });
+  }
+  function mph(ms) { return (Math.round(ms * 2.2369362921 * 10) / 10).toString(); }
+  /* How many different heights a route uses, judged in whole feet as shown on screen. */
+  function levels(p) { var seen = {}, n = 0; p.forEach(function (q) { var k = Math.round(q.h * FT); if (!seen[k]) { seen[k] = 1; n++; } }); return n; }
+  function lenS(m) { var f = m * FT; return f < 5280 ? Math.round(f).toLocaleString('en-US') + ' ft' : (f / 5280).toFixed(2) + ' mi'; }
+  function timeS(s) { s = Math.round(s); var m = Math.floor(s / 60); return m ? m + ' min ' + (s % 60) + ' s' : s + ' s'; }
+  var openIdx = -1, scene = null;
+
+  function thumb(it) {
+    var s = el('svg', { class: 'thumb' + (it.ok ? '' : ' off'), viewBox: '0 0 84 56', fill: 'none', 'aria-hidden': 'true' });
+    if (!it.ok) { s.appendChild(el('path', { class: 'x', d: 'M34 20l16 16M50 20 34 36', 'stroke-width': 2.4, 'stroke-linecap': 'round' })); return s; }
+    var P = project(it.built.points, 84, 56, 9), d = 'M' + P.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' L');
+    s.appendChild(el('path', { class: 'tp', d: d, pathLength: 1 }));
+    var e = P[P.length - 1];
+    s.appendChild(el('circle', { cx: e[0].toFixed(1), cy: e[1].toFixed(1), r: 2.6, fill: '#EAF2FF' }));
+    s.appendChild(el('circle', { cx: P[0][0].toFixed(1), cy: P[0][1].toFixed(1), r: 3, fill: '#3BF0A6' }));
+    return s;
+  }
+
+  /* Live 3D view of one route: drag to rotate, a drone flies the route on a loop. Drawing only; no route data is changed here. */
+  function Scene3D(stage, canvas, it, onFly, onHover) {
+    var pts = it.built.points, n = pts.length, rel = it.route.heightRef === 'takeoff' || it.route.heightRef === 'agl';
+    var la0 = 0; pts.forEach(function (q) { la0 += q.lat; }); la0 /= n;
+    var kx = RADG * 6371008.8 * Math.cos(la0 * RADG), ky = RADG * 6371008.8;
+    var P = pts.map(function (q) { var d = q.lon - pts[0].lon; if (d > 180) d -= 360; if (d < -180) d += 360; return { x: d * kx, y: (q.lat - la0) * ky, h: q.h }; });
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, lo = Infinity, hi = -Infinity;
+    P.forEach(function (p) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); lo = Math.min(lo, p.h); hi = Math.max(hi, p.h); });
+    var cx = (minX + maxX) / 2, cyy = (minY + maxY) / 2, R = 4;
+    P.forEach(function (p) { p.x -= cx; p.y -= cyy; R = Math.max(R, Math.hypot(p.x, p.y)); });
+    var base = rel ? Math.min(0, lo) : lo - Math.max(5, (hi - lo) * 0.25), span = Math.max(hi - base, 0.001), ve = 1;
+    [2, 3, 5].forEach(function (k) { if (span * k < R * 0.5) ve = k; });
+    P.forEach(function (p) { p.z = (p.h - base) * ve; });
+    var zTop = (hi - base) * ve; R *= 1.14;
+    var cum = [0], gcum = [0], i;
+    for (i = 1; i < n; i++) { cum.push(cum[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y, P[i].z - P[i - 1].z)); gcum.push(gcum[i - 1] + it.route.stats.legs[i - 1]); }
+    var total = cum[n - 1] || 1, gridM = 1, steps = [10, 25, 50, 100, 250, 500, 1000, 2500, 5280, 10560, 26400, 52800];
+    for (i = 0; i < steps.length; i++) { gridM = steps[i] / FT; if (gridM >= R / 3.4) break; }
+    var V = { yaw: -0.6, tilt: 60 * RADG }, auto = !reduced, idleAt = 0, hot = -1, drag = null, raf = 0, alive = true, t0 = performance.now(), last = t0, flight = 0, screen = [];
+    var period = Math.min(22, 6 + n * 0.45) * 1000, hold = 900, every = n <= 26 ? 1 : Math.ceil(n / 16);
+
+    function frame(now) {
+      if (!alive) return;
+      var dt = Math.min(64, now - last); last = now;
+      if (auto && !drag && now > idleAt) V.yaw += dt * 0.00016;
+      if (!reduced && hot < 0) flight = (flight + dt) % (period + hold);
+      if (canvas.getClientRects().length) draw(now);   /* idle while another tab is showing */
+      raf = reduced ? 0 : requestAnimationFrame(frame);
+    }
+    function dronePos() {
+      if (hot >= 0) return { i: hot, f: 0, x: P[hot].x, y: P[hot].y, z: P[hot].z, h: P[hot].h, g: gcum[hot], at: hot };
+      var s = Math.min(1, flight / period) * total, k = 1; while (k < n - 1 && cum[k] < s) k++;
+      var f = (s - cum[k - 1]) / ((cum[k] - cum[k - 1]) || 1); f = Math.max(0, Math.min(1, f));
+      var a = P[k - 1], b = P[k];
+      return { i: k - 1, f: f, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f, h: a.h + (b.h - a.h) * f, g: gcum[k - 1] + (gcum[k] - gcum[k - 1]) * f, at: -1 };
+    }
+    function draw(now) {
+      var r = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2), W = Math.max(10, Math.round(r.width)), H = Math.max(10, Math.round(r.height));
+      if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
+      var g = canvas.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+      var cy = Math.cos(V.yaw), sy = Math.sin(V.yaw), ct = Math.cos(V.tilt), st = Math.sin(V.tilt);
+      var padX = 30, padT = 46, padB = 26, k = Math.min((W - 2 * padX) / (2 * R), (H - padT - padB) / (2 * R * ct + zTop * st));
+      var ox = W / 2, oy = padT + (H - padT - padB) / 2 + (zTop * st * k) / 2;
+      function pr(x, y, z) { var xr = x * cy - y * sy, yr = x * sy + y * cy; return [ox + xr * k, oy - (yr * ct + z * st) * k]; }
+
+      /* floor grid, fading out toward the edge */
+      g.save(); g.lineWidth = 1; g.strokeStyle = 'rgba(126,164,255,.34)'; g.beginPath();
+      var m = Math.ceil(R / gridM), a, b, j;
+      for (j = -m; j <= m; j++) { a = pr(j * gridM, -m * gridM, 0); b = pr(j * gridM, m * gridM, 0); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); a = pr(-m * gridM, j * gridM, 0); b = pr(m * gridM, j * gridM, 0); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
+      g.stroke(); g.globalCompositeOperation = 'destination-in';
+      var c0 = pr(0, 0, 0), rg = g.createRadialGradient(c0[0], c0[1], 0, c0[0], c0[1], R * k * 1.2); rg.addColorStop(0, 'rgba(0,0,0,.95)'); rg.addColorStop(0.6, 'rgba(0,0,0,.6)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.translate(c0[0], c0[1]); g.scale(1, Math.max(ct, 0.2)); g.translate(-c0[0], -c0[1]); g.fillStyle = rg; g.fillRect(-W, -H * 6, W * 3, H * 13); g.restore();
+
+      var top = P.map(function (p) { return pr(p.x, p.y, p.z); }), gr = P.map(function (p) { return pr(p.x, p.y, 0); }); screen = top;
+      /* shadow of the route and the height stems */
+      g.beginPath(); gr.forEach(function (q, j) { j ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.closePath(); g.fillStyle = 'rgba(0,0,0,.28)'; g.fill();
+      var sg = g.createLinearGradient(0, 0, 0, H); g.lineWidth = 1; g.beginPath(); top.forEach(function (q, j) { g.moveTo(q[0], q[1]); g.lineTo(gr[j][0], gr[j][1]); }); g.strokeStyle = 'rgba(110,123,255,.32)'; g.stroke();
+
+      /* the route: dim full line, bright glowing part behind the drone */
+      var d = dronePos(), dq = pr(d.x, d.y, d.z), dg = pr(d.x, d.y, 0);
+      g.lineJoin = 'round'; g.lineCap = 'round';
+      g.beginPath(); top.forEach(function (q, j) { j ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.strokeStyle = 'rgba(61,227,255,.34)'; g.lineWidth = 2; g.stroke();
+      g.beginPath(); g.moveTo(top[0][0], top[0][1]);
+      for (j = 1; j <= d.i; j++) g.lineTo(top[j][0], top[j][1]); g.lineTo(dq[0], dq[1]);
+      g.strokeStyle = 'rgba(61,227,255,.14)'; g.lineWidth = 11; g.stroke(); g.strokeStyle = 'rgba(61,227,255,.22)'; g.lineWidth = 6.5; g.stroke();
+      var lg = g.createLinearGradient(top[0][0], top[0][1], dq[0], dq[1]); lg.addColorStop(0, '#6E7BFF'); lg.addColorStop(1, '#3DE3FF'); g.strokeStyle = lg; g.lineWidth = 3; g.stroke();
+
+      /* waypoints */
+      g.font = '600 10.5px "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
+      for (j = 0; j < n; j++) {
+        var q = top[j], first = j === 0, lastP = j === n - 1, isHot = j === hot, rad = isHot ? 6.5 : (first || lastP) ? 5.5 : 3.6;
+        g.beginPath(); g.arc(q[0], q[1], rad, 0, 7); g.fillStyle = first ? '#3BF0A6' : lastP ? '#EAF2FF' : isHot ? '#3DE3FF' : '#07101E'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = first ? '#3BF0A6' : lastP ? '#EAF2FF' : '#3DE3FF'; g.stroke();
+        if (first || lastP || isHot || j % every === 0) { var lab = first ? 'START' : lastP ? 'END' : String(j + 1); g.fillStyle = (first || lastP || isHot) ? '#EAF2FF' : '#93A4C0'; g.fillText(lab, q[0], q[1] - rad - 3); }
+      }
+      /* the drone: beam to the ground, shadow, pulsing ring, body */
+      var pulse = reduced ? 0.5 : (now % 1400) / 1400;
+      g.strokeStyle = 'rgba(61,227,255,.55)'; g.lineWidth = 1; g.setLineDash([2, 4]); g.beginPath(); g.moveTo(dq[0], dq[1]); g.lineTo(dg[0], dg[1]); g.stroke(); g.setLineDash([]);
+      g.save(); g.translate(dg[0], dg[1]); g.scale(1, Math.max(ct, 0.25)); g.beginPath(); g.arc(0, 0, 7, 0, 7); g.fillStyle = 'rgba(61,227,255,.22)'; g.fill(); g.restore();
+      g.beginPath(); g.arc(dq[0], dq[1], 8 + pulse * 12, 0, 7); g.strokeStyle = 'rgba(61,227,255,' + (0.6 * (1 - pulse)).toFixed(3) + ')'; g.lineWidth = 1.5; g.stroke();
+      g.save(); g.beginPath(); g.arc(dq[0], dq[1], 10, 0, 7); g.fillStyle = 'rgba(61,227,255,.2)'; g.fill(); g.strokeStyle = '#EAF2FF'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(dq[0] - 6, dq[1] - 4); g.lineTo(dq[0] + 6, dq[1] + 4); g.moveTo(dq[0] - 6, dq[1] + 4); g.lineTo(dq[0] + 6, dq[1] - 4); g.stroke();
+      [[-6, -4], [6, -4], [-6, 4], [6, 4]].forEach(function (o) { g.beginPath(); g.ellipse(dq[0] + o[0], dq[1] + o[1], 3.4, 1.7, 0, 0, 7); g.fillStyle = '#3DE3FF'; g.fill(); }); g.restore();
+
+      /* compass */
+      var np = pr(0, 1, 0), o0 = pr(0, 0, 0), vx = np[0] - o0[0], vy = np[1] - o0[1], vl = Math.hypot(vx, vy) || 1, nx = vx / vl, ny = vy / vl, qx = W - 26, qy = 26;
+      g.beginPath(); g.arc(qx, qy, 15, 0, 7); g.fillStyle = 'rgba(7,16,30,.8)'; g.fill(); g.strokeStyle = 'rgba(126,164,255,.35)'; g.lineWidth = 1; g.stroke();
+      g.beginPath(); g.moveTo(qx + nx * 11, qy + ny * 11); g.lineTo(qx - ny * 4 - nx * 3, qy + nx * 4 - ny * 3); g.lineTo(qx + ny * 4 - nx * 3, qy - nx * 4 - ny * 3); g.closePath(); g.fillStyle = '#3DE3FF'; g.fill();
+      g.font = '700 9px Consolas, monospace'; g.fillStyle = '#93A4C0'; g.textBaseline = 'middle'; g.fillText('N', qx - nx * 8, qy - ny * 8 + 0.5);
+      onFly(d);
+    }
+    function near(x, y) { var best = -1, bd = 15 * 15; screen.forEach(function (q, j) { var dd = (q[0] - x) * (q[0] - x) + (q[1] - y) * (q[1] - y); if (dd < bd) { bd = dd; best = j; } }); return best; }
+    function down(e) { drag = { x: e.clientX, y: e.clientY, yaw: V.yaw, tilt: V.tilt }; stage.classList.add('drag'); if (stage.setPointerCapture) try { stage.setPointerCapture(e.pointerId); } catch (x) {} }
+    function move(e) {
+      var r = stage.getBoundingClientRect();
+      if (drag) { V.yaw = drag.yaw + (e.clientX - drag.x) * 0.008; V.tilt = Math.max(0, Math.min(84 * RADG, drag.tilt + (e.clientY - drag.y) * 0.006)); idleAt = performance.now() + 3500; if (reduced) draw(performance.now()); }
+      else onHover(near(e.clientX - r.left, e.clientY - r.top));
+    }
+    function up() { drag = null; stage.classList.remove('drag'); }
+    function leave() { if (!drag) onHover(-1); }
+    stage.addEventListener('pointerdown', down); stage.addEventListener('pointermove', move); stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up); stage.addEventListener('pointerleave', leave);
+    var ro = window.ResizeObserver ? new ResizeObserver(function () { if (reduced) draw(performance.now()); }) : null; if (ro) ro.observe(stage);
+    raf = requestAnimationFrame(frame);
+    return { setHot: function (i) { hot = i; if (reduced) draw(performance.now()); }, stop: function () { alive = false; if (raf) cancelAnimationFrame(raf); if (ro) ro.disconnect(); }, ve: ve, total: gcum[n - 1] || 1 };
+  }
+
+  /* The breakdown shown when a route is clicked: live 3D route, height profile, numbers, every waypoint. */
+  function breakdown(it) {
+    var p = it.built.points, st = it.route.stats, n = p.length, ref = MODE[it.route.heightRef];
+    var canvas = el('canvas', { role: 'img', 'aria-label': '3D view of the route. Drag to rotate.' });
+    var tLeg = el('b', { text: 'WP 1' }), tH = el('b', { text: '0 ft' }), tD = el('b', { text: '0 ft' });
+    var stage = el('div', { class: 'stage' }, canvas, el('div', { class: 'tele', 'aria-hidden': 'true' }, el('span', { text: 'Leg' }), tLeg, el('span', { text: 'Height' }), tH, el('span', { text: 'Along' }), tD), el('div', { class: 'hint', text: 'Drag to rotate' }));
+
+    /* height profile along the route, in feet */
+    var PW = 440, PH = 96, L = 46, R = 10, T = 30, B = 18, cum = [0];
+    st.legs.forEach(function (d) { cum.push(cum[cum.length - 1] + d); });
+    var total = cum[n - 1] || 1, hs = p.map(function (q) { return q.h * FT; }), lo = Math.min.apply(null, hs), hi = Math.max.apply(null, hs);
+    var rel = it.route.heightRef === 'takeoff' || it.route.heightRef === 'agl', y0 = rel ? Math.min(0, lo) : lo - Math.max(10, (hi - lo) * 0.3), y1 = hi + Math.max(6, (hi - y0) * 0.12);
+    var X = function (d) { return L + d / total * (PW - L - R); }, Y = function (v) { return T + (1 - (v - y0) / (y1 - y0 || 1)) * (PH - T - B); };
+    var prof = el('svg', { class: 'prof', viewBox: '0 0 ' + PW + ' ' + PH, fill: 'none', role: 'img', 'aria-label': 'Height along the route in feet' });
+    var defs = el('defs'), grad = el('linearGradient', { id: 'pf', x1: 0, y1: 0, x2: 0, y2: 1 }); grad.appendChild(el('stop', { 'stop-color': '#3DE3FF', 'stop-opacity': '.38' })); grad.appendChild(el('stop', { offset: 1, 'stop-color': '#3DE3FF', 'stop-opacity': '0' })); defs.appendChild(grad); prof.appendChild(defs);
+    [y0, hi].forEach(function (v) { prof.appendChild(el('line', { x1: L, x2: PW - R, y1: Y(v).toFixed(1), y2: Y(v).toFixed(1), stroke: 'rgba(126,164,255,.2)' })); prof.appendChild(el('text', { x: L - 6, y: (Y(v) + 3.5).toFixed(1), 'text-anchor': 'end', text: Math.round(v).toLocaleString('en-US') + ' ft' })); });
+    var line = hs.map(function (v, i) { return X(cum[i]).toFixed(1) + ',' + Y(v).toFixed(1); }).join(' ');
+    prof.appendChild(el('path', { d: 'M' + X(0).toFixed(1) + ',' + Y(y0).toFixed(1) + ' L' + line.replace(/ /g, ' L') + ' L' + X(total).toFixed(1) + ',' + Y(y0).toFixed(1) + ' Z', fill: 'url(#pf)' }));
+    prof.appendChild(el('polyline', { points: line, stroke: '#3DE3FF', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+    prof.appendChild(el('text', { x: L, y: PH - 5, text: 'START' })); prof.appendChild(el('text', { x: PW - R, y: PH - 5, 'text-anchor': 'end', text: lenS(total) }));
+    if (n <= 80) hs.forEach(function (v, i) { prof.appendChild(el('circle', { cx: X(cum[i]).toFixed(1), cy: Y(v).toFixed(1), r: 2.2, fill: '#07101E', stroke: '#3DE3FF', 'stroke-width': 1.3 })); });
+    var play = el('g', { class: 'play' }), pLine = el('line', { y1: T - 6, y2: PH - B, stroke: '#EAF2FF', 'stroke-opacity': '.55' }), pDot = el('circle', { r: 3.6, fill: '#EAF2FF' }); play.appendChild(pLine); play.appendChild(pDot); prof.appendChild(play);
+    var mLine = el('line', { y1: T, y2: PH - B, stroke: '#3DE3FF', 'stroke-opacity': '.6' }), mDot = el('circle', { r: 4.5, fill: '#3DE3FF', stroke: '#07101E', 'stroke-width': 2 });
+    var mBox = el('path', { fill: '#3DE3FF' }), mTxt = el('text', { class: 'tipt', 'text-anchor': 'middle' }), marker = el('g', { class: 'marker', visibility: 'hidden' });
+    marker.appendChild(mLine); marker.appendChild(mDot); marker.appendChild(mBox); marker.appendChild(mTxt); prof.appendChild(marker);
+
+    var rows = [], hot = -1, sc;
+    function setHot(i, scroll) {
+      if (i === hot) return;
+      if (hot >= 0) rows[hot].classList.remove('hot');
+      hot = i; if (sc) sc.setHot(i);
+      if (i < 0) { marker.setAttribute('visibility', 'hidden'); play.setAttribute('visibility', 'visible'); return; }
+      rows[i].classList.add('hot'); play.setAttribute('visibility', 'hidden');
+      if (scroll) { var box = rows[i].parentNode.parentNode.parentNode, top = rows[i].offsetTop - 34; if (top < box.scrollTop || top + rows[i].offsetHeight > box.scrollTop + box.clientHeight - 34) box.scrollTop = Math.max(0, top - box.clientHeight / 2 + 34); }
+      var x = X(cum[i]), y = Y(hs[i]), label = 'WP ' + (i + 1) + '  ·  ' + Math.round(hs[i]).toLocaleString('en-US') + ' ft', w = label.length * 6.1 + 14;
+      var bx = Math.max(2, Math.min(PW - w - 2, x - w / 2)), by = y - 27 < 1 ? y + 9 : y - 27;
+      mLine.setAttribute('x1', x.toFixed(1)); mLine.setAttribute('x2', x.toFixed(1)); mDot.setAttribute('cx', x.toFixed(1)); mDot.setAttribute('cy', y.toFixed(1));
+      mBox.setAttribute('d', 'M' + (bx + 4) + ',' + by + ' h' + (w - 8) + ' a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-' + (w - 8) + ' a4,4 0 0 1 -4,-4 v-10 a4,4 0 0 1 4,-4 z');
+      mTxt.setAttribute('x', (bx + w / 2).toFixed(1)); mTxt.setAttribute('y', (by + 12.6).toFixed(1)); mTxt.textContent = label;
+      marker.setAttribute('visibility', 'visible');
+    }
+    prof.addEventListener('pointermove', function (e) {
+      var r = prof.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * PW, best = 0, bd = Infinity;
+      for (var i = 0; i < n; i++) { var d = Math.abs(X(cum[i]) - x); if (d < bd) { bd = d; best = i; } }
+      setHot(best, true);
+    });
+    prof.addEventListener('pointerleave', function () { setHot(-1); });
+
+    var tiles = el('div', { class: 'tiles' });
+    [['Route length', lenS(st.distM)], ['Pilot 2 flight time', st.durationS ? timeS(st.durationS) : 'Not in file'],
+     ['Pilot 2 speed', st.speedLo == null ? 'Not in file' : mph(st.speedLo) === mph(st.speedHi) ? mph(st.speedLo) + ' mph' : mph(st.speedLo) + ' to ' + mph(st.speedHi) + ' mph'], ['Built on', it.route.drone || 'Not in file']
+    ].forEach(function (t) { tiles.appendChild(el('div', { class: 'tile' }, el('span', { text: t[0] }), el('b', { text: t[1] }))); });
+
+    var tb = el('tbody');
+    function chg(i) { if (!i) return null; var d = Math.round(p[i].h * FT) - Math.round(p[i - 1].h * FT); return d ? el('span', { class: 'chg ' + (d > 0 ? 'up' : 'dn'), title: (d > 0 ? 'Climbs ' : 'Descends ') + Math.abs(d).toLocaleString('en-US') + ' ft from the waypoint before', text: d > 0 ? '▲' : '▼' }) : null; }
+    p.forEach(function (q, i) {
+      var tr = el('tr', null, el('td', { text: String(i + 1) }), el('td', null, chg(i), el('b', { text: ftS(q.h) + ' ft' })), el('td', { text: i ? ftS(st.legs[i - 1]) + ' ft' : 'Start' }), el('td', { class: 'mono', text: q.latStr }), el('td', { class: 'mono', text: q.lonStr }));
+      tr.addEventListener('mouseenter', function () { setHot(i); }); tr.addEventListener('mouseleave', function () { setHot(-1); });
+      rows.push(tr); tb.appendChild(tr);
+    });
+    var table = el('div', { class: 'wps' }, el('table', null, el('thead', null, el('tr', null, el('th', { text: 'WP' }), el('th', { text: 'Height', title: 'Height ' + ref }), el('th', { text: 'From last WP', title: 'Ground distance from the waypoint before this one' }), el('th', { text: 'Latitude' }), el('th', { text: 'Longitude' }))), tb));
+    var d = el('div', { class: 'detail' }, el('div', { class: 'dleft' }, stage, prof), el('div', { class: 'dright' }, tiles, table));
+    d.addEventListener('click', function (e) { e.stopPropagation(); });
+
+    var lastLeg = '', lastH = '', lastD = '';
+    sc = Scene3D(stage, canvas, it, function (dr) {
+      var leg = dr.at >= 0 ? 'WP ' + (dr.at + 1) : 'WP ' + (dr.i + 1) + ' → ' + (dr.i + 2), hT = Math.round(dr.h * FT).toLocaleString('en-US') + ' ft', dT = lenS(dr.g);
+      if (leg !== lastLeg) tLeg.textContent = lastLeg = leg; if (hT !== lastH) tH.textContent = lastH = hT; if (dT !== lastD) tD.textContent = lastD = dT;
+      var x = X(dr.g).toFixed(1); pLine.setAttribute('x1', x); pLine.setAttribute('x2', x); pDot.setAttribute('cx', x); pDot.setAttribute('cy', Y(dr.h * FT).toFixed(1));
+    }, function (i) { setHot(i, true); });
+    if (sc.ve > 1) stage.appendChild(el('div', { class: 'hint', style: 'right:auto;left:10px', text: 'Heights drawn ' + sc.ve + '× taller' }));
+    scene = sc;
+    return d;
+  }
+
+  function render() {
+    if (scene) { scene.stop(); scene = null; }
+    var good = items.filter(function (it) { return it.ok; }), warned = good.filter(function (it) { return it.problems.some(function (p) { return p.level === 'warn'; }); }), failed = items.length - good.length;
+    kzRoot.querySelector('.app').classList.toggle('has', items.length > 0);
+    $('out').hidden = !items.length;
+    $('drop-title').textContent = items.length ? (touch ? 'Choose different routes' : 'Drop more routes to start over') : (touch ? 'Choose Pilot 2 routes' : 'Drop Pilot 2 routes here');
+    $('drop-sub').textContent = items.length ? 'New files replace this list.' : (touch ? 'One or more .kmz files from the RC Plus 2.' : 'One or more .kmz files from the RC Plus 2, or click to choose them.');
+    if (!items.length) return;
+
+    var sum = $('sum'); sum.textContent = '';
+    sum.appendChild(document.createTextNode(good.length + ' of ' + items.length + (items.length === 1 ? ' route' : ' routes') + ' converted'));
+    var bits = []; if (warned.length) bits.push(warned.length + ' with a warning to read'); if (failed) bits.push(failed + ' not converted');
+    sum.appendChild(el('span', { text: (bits.length ? bits.join('  ·  ')   : 'Each KML read back and matched to its route') + (good.length ? '  ·  tap a route for its breakdown' : '') }));
+
+    var list = $('list'); list.textContent = '';
+    items.forEach(function (it, idx) {
+      var hasWarn = it.problems.some(function (p) { return p.level === 'warn'; }), open = it.ok && idx === openIdx;
+      var facts = el('div', { class: 'facts' }), saves = null;
+      if (it.ok) {
+        var st = it.route.stats, n = it.built.points.length;
+        facts.appendChild(el('b', { text: n + ' waypoints' })); facts.appendChild(el('i', { text: '·' }));
+        facts.appendChild(el('span', { text: 'Heights ' + MODE[it.route.heightRef] })); facts.appendChild(el('i', { text: '·' }));
+        facts.appendChild(el('span', { text: (Math.round(st.minH * FT) === Math.round(st.maxH * FT) ? ftS(st.maxH) : ftS(st.minH) + ' to ' + ftS(st.maxH)) + ' ft' }));
+        saves = el('div', { class: 'saves' }, el('span', { class: 'to', text: 'Saves as ' + it.out }));
+        var cks = []; if (it.route.checks.some(function (c) { return c.level === 'pass' && /^Both files/.test(c.title); })) cks.push('Files match'); cks.push('Order 1–' + n); cks.push('Read-back OK');
+        var lv = levels(it.built.points); saves.appendChild(el('span', { class: 'lv' + (lv > 1 ? ' vary' : ''), text: lv === 1 ? 'One height: set ' + ftS(st.maxH) + ' ft once in FlytBase' : lv + ' different heights: enter per waypoint' }));
+        cks.forEach(function (c, k) { saves.appendChild(el('span', { class: 'ck', style: 'animation-delay:' + (animate ? idx * 90 + 500 + k * 160 : 0) + 'ms', text: '✓ ' + c })); });
+      } else facts.appendChild(el('span', { text: 'No KML was made for this file.' }));
+      var row = el('div', { class: 'row' + (it.ok ? ' click' : '') + (open ? ' open' : ''), style: animate ? '--d:' + idx * 90 + 'ms' : 'animation:none' }, thumb(it), el('div', null, el('div', { class: 'name', text: it.source, title: it.source }), facts, saves),
+        el('span', { class: 'pill ' + (!it.ok ? 'bad' : hasWarn ? 'warn' : 'good'), text: !it.ok ? 'Not converted' : hasWarn ? 'Check warning' : 'Ready' }));
+      if (!animate) { row.classList.add('still'); }
+      if (it.problems.length) {
+        var msgs = el('div', { class: 'msgs' });
+        it.problems.forEach(function (p) { msgs.appendChild(el('div', { class: 'msg ' + p.level }, el('b', { text: p.title + '. ' }), p.detail)); });
+        row.appendChild(msgs);
+      }
+      if (it.ok) {
+        row.setAttribute('tabindex', '0'); row.setAttribute('role', 'button'); row.setAttribute('aria-expanded', String(open));
+        var toggle = function () { openIdx = open ? -1 : idx; animate = false; render(); var r = $('list').children[idx]; if (r && openIdx === idx && r.scrollIntoView) r.scrollIntoView({ block: 'nearest' }); };
+        row.addEventListener('click', toggle);
+        row.addEventListener('keydown', function (e) { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(); } });
+        if (open) row.appendChild(breakdown(it));
+      }
+      list.appendChild(row);
+    });
+    setButton();
+    $('note').textContent = good.length ? 'FlytBase imports the waypoint positions but not their heights or speed, so set those in FlytBase from the numbers here (all in feet). Actions, gimbal settings and curves are left out. After importing, compare the waypoint count and every height in FlytBase, then fly it once from the dock with a pilot watching.' : '';
+  }
+  var animate = true;
+  function setButton() {
+    var good = items.filter(function (it) { return it.ok; }).length, dl = $('dl');
+    dl.classList.remove('sent'); dl.disabled = !good;
+    dl.textContent = !good ? 'Nothing to download' : good === 1 ? 'Download KML' : 'Download ' + good + ' KMLs (one ZIP)';
+  }
+
+  function save(blob, name) {
+    if (touch && navigator.canShare && window.File) {
+      var f = new File([blob], name, { type: blob.type });
+      if (navigator.canShare({ files: [f] })) { navigator.share({ files: [f] }).catch(function (e) { if (!e || e.name !== 'AbortError') saveLink(blob, name); }); return; }
+    }
+    saveLink(blob, name);
+  }
+  function saveLink(blob, name) {
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 15000);
+  }
+  function download() {
+    /* Check every file once more at the moment of saving. */
+    var good = items.filter(function (it) { return it.ok && C.verifyKml(it.built.kml, it.built).ok; });
+    if (!good.length) return;
+    if (good.length === 1) save(new Blob([good[0].built.kml], { type: 'application/vnd.google-earth.kml+xml' }), good[0].out);
+    else save(new Blob([C.makeZip(good.map(function (it) { return { name: it.out, text: it.built.kml }; }))], { type: 'application/zip' }), 'FlytBase KMLs (' + good.length + ' routes).zip');
+    var dl = $('dl'); dl.classList.add('sent'); dl.textContent = touch ? '✓ KML ready' : '✓ Download started';
+    clearTimeout(download.t); download.t = setTimeout(setButton, 2200);
+  }
+
+  var run = 0;
+  function openFiles(files) {
+    files = Array.prototype.slice.call(files || []); if (!files.length) return;
+    var mine = ++run, results = new Array(files.length), left = files.length;
+    files.forEach(function (f, i) {
+      var done = function (r) { results[i] = r; if (--left === 0 && mine === run) { items = [].concat.apply([], results); openIdx = -1; animate = true; nameOutputs(); render(); $('file').value = ''; } };
+      if (f.size > 100 * 1024 * 1024) return done([{ source: f.name, label: baseName(f.name), ok: false, route: null, problems: [{ level: 'block', title: 'This file is too large', detail: 'Pilot 2 route files are small. This one is ' + Math.round(f.size / 1048576) + ' MB.' }] }]);
+      var r = new FileReader();
+      r.onload = function () { done(convert(f.name, new Uint8Array(r.result))); };
+      r.onerror = function () { done([{ source: f.name, label: baseName(f.name), ok: false, route: null, problems: [{ level: 'block', title: 'This file could not be opened', detail: 'The browser was not allowed to read it. If you dropped a folder, drop the .kmz files themselves.' }] }]); };
+      r.readAsArrayBuffer(f);
+    });
+  }
+
+  $('file').addEventListener('click', function () { picking = true; });
+  $('file').addEventListener('change', function (e) { openFiles(e.target.files); });
+  $('dl').addEventListener('click', download);
+  function hasFiles(e) { var t = e.dataTransfer && e.dataTransfer.types; if (!t) return false; for (var i = 0; i < t.length; i++) if (t[i] === 'Files') return true; return false; }
+  var depth = 0;
+  window.addEventListener('dragenter', function (e) { if (hasFiles(e)) { e.preventDefault(); depth++; $('drop').classList.add('over'); } });
+  window.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener('dragleave', function (e) { if (hasFiles(e) && --depth <= 0) { depth = 0; $('drop').classList.remove('over'); } });
+  window.addEventListener('drop', function (e) { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; $('drop').classList.remove('over'); showTab('rt'); openFiles(e.dataTransfer.files); });
+
+  render();
+  window.routesBusy = function () { return picking || items.length > 0; };
+})();
+
 /* self-update: phones hold on to the old page, so check for a newer build and load it */
-const BUILD = "2026-12-18.7";
+const BUILD = "2026-12-24.1";
 function checkUpdate(){
   fetch("./index.html?t="+Date.now(), {cache:"no-store"}).then(r=>r.text()).then(t=>{
     const m = t.match(/const BUILD = "([^"]+)"/); if(!m || m[1]===BUILD) return;
     if(new URLSearchParams(location.search).get("b")===m[1]) return;
+    if(window.routesBusy && routesBusy()) return;   // never reload over routes that are open
     location.replace("./?b="+encodeURIComponent(m[1]));
   }).catch(()=>{});
 }
