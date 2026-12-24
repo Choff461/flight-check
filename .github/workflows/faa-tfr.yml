@@ -1,0 +1,21 @@
+name: FAA temporary flight restrictions
+# Once a day, copies the FAA's public list to the faa-data branch for the app. That branch holds one commit and is replaced each time.
+on:
+  schedule: [{cron: "7 6 * * *"}]   # 12:07 AM Central in winter, 1:07 AM in summer
+  workflow_dispatch:                 # "Run workflow" on the Actions tab refreshes it any time
+  push: {paths: [tools/faa-tfr.mjs, .github/workflows/faa-tfr.yml]}
+permissions: {contents: write}
+concurrency: {group: faa-tfr}
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir out && node tools/faa-tfr.mjs out/tfr.json
+      - working-directory: out
+        run: |
+          git init -q -b faa-data
+          git add tfr.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "FAA temporary flight restrictions"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" faa-data
