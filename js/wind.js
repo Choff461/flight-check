@@ -130,20 +130,21 @@ function endCompare(quiet){ if(!CMP) return; if(!quiet) S.sel = CMP.a; CMP = nul
 function comparePair(ea, eb){
   const alt = S.set.alt, L = [["Ground gusts","33 ft above ground",ea.at.ground.gust,eb.at.ground.gust,ea.at.ground.gmph-eb.at.ground.gmph],["Ground wind","Sustained, 33 ft above ground",ea.at.ground.wind,eb.at.ground.wind,ea.at.ground.mph-eb.at.ground.mph],[`Wind at ${alt} ft`,"Sustained, above ground",ea.at.flight.wind,eb.at.flight.wind,ea.at.flight.mph-eb.at.flight.mph]]
     .map(([name,ref,a,b,raw])=>({name, ref, a, b, raw:Math.abs(raw), d: a==null||b==null? null : Math.round((b-a)*100)/100}));
-  // Mark one biggest change. When two look the same on screen, the unrounded forecast decides.
-  const best = L.filter(x=>x.d!=null && Math.abs(x.d)>=1).sort((p,q)=>Math.abs(q.d)-Math.abs(p.d) || q.raw-p.raw)[0]; if(best && L.filter(x=>x.d!=null).length>1) best.big = true;
+  // Mark the biggest change, unless two rows show the same size: then neither is.
+  const best = L.filter(x=>x.d!=null && Math.abs(x.d)>=1).sort((p,q)=>Math.abs(q.d)-Math.abs(p.d)); if(best.length && L.filter(x=>x.d!=null).length>1 && (best.length<2 || Math.abs(best[0].d)>Math.abs(best[1].d))) best[0].big = true;
   return L;
 }
+/* One table: each hour is a column, each reading a row, the change at the end. The 1 and 2 match the marks on the forecast bar. */
 function drawCompare(ev, stat){
-  const {a, b} = CMP, ea = evaluate(at(a), a==null), sa = statusOf(ea, a==null), why = (e,st)=> e.reasons.length? e.reasons[0].title : st.l===-1? `${listAnd(e.gaps.map(t=>t.label))} can't be checked` : `Everything is inside the ${drone().name}'s limits`;
-  const box = (n,i,e,st)=>`<div class="when" data-n="${n}"><b><em>${n}</em>${esc(stamp(i))}</b>${badge(st)}<p>${esc(why(e,st))}</p></div>`;
-  let h = `<div class="cmp-h"><h3>Compare hours</h3></div>`;
+  const {a, b} = CMP, two = b!==undefined, ea = evaluate(at(a), a==null), sa = statusOf(ea, a==null);
+  const why = (e,st)=> e.reasons.length? e.reasons[0].title : st.l===-1? `${listAnd(e.gaps.map(t=>t.label))} can't be checked` : `Everything is inside the ${drone().name}'s limits`;
+  const head = (n,i,st)=>`<div class="when" role="columnheader" data-n="${n}"><b><em>${n}</em><span>${esc(stamp(i)).replace(/(\d+:\d+ [AP]M)$/,"<i>$1</i>")}</span></b>${badge(st)}</div>`, cell = (c,x)=>`<div class="${c}" role="cell">${x}</div>`;
+  const val = v => v==null? `<b class="nd">No data</b>` : `<b class="num">${v}</b><small>mph</small>`;
+  const rows = comparePair(ea, two? ev : ea).map(x=>`<div class="cc${x.big? " big" : ""}${two && x.d==null? " na" : ""}" role="row" data-m="${x.name}"><div class="lb" role="rowheader">${x.name}</div>${cell("v",val(x.a))}${cell("v",two? val(x.b) : "")}${cell("d", !two? "" : x.d==null? "Can't compare" : x.d===0? "Same" : `<b class="num">${x.d<0? "▼" : "▲"} ${Math.abs(x.d)}</b> mph ${x.d<0? "lower" : "higher"}${x.big? "<small>Biggest change</small>" : ""}`)}</div>`).join("");
   const nx = ea.level>=2? improveAt(a==null? 0 : a) : -1, jump = nx>=0 && b!==nx? `<button class="btn" data-act="next">Next improvement: ${esc(stamp(nx))}</button>` : "";
-  if(b===undefined) h += `<div class="two">${box(1,a,ea,sa)}<div class="when ask"><b><em>2</em>Second hour</b>Tap or drag the forecast bar to pick it.</div></div>${jump}`;
-  else if(a===b) h += `<div class="two">${box(1,a,ea,sa)}${box(2,b,ev,stat)}</div><p class="note">Both are the same hour. Pick a different one on the forecast bar.</p>${jump}`;
-  else { const P = comparePair(ea, ev);
-    h += `<div class="two">${box(1,a,ea,sa)}${box(2,b,ev,stat)}</div><div class="ccs">` + P.map(x=>{ if(x.d==null){ const m = [x.a==null&&stamp(a), x.b==null&&stamp(b)].filter(Boolean); return `<div class="cc na"><span>${x.name}<small>${x.ref}</small></span><span class="v">Can't compare. No data for ${esc(listAnd(m))}.</span></div>`; }
-      const w = x.d===0? "Same" : `${x.d<0? "▼" : "▲"} ${Math.abs(x.d)} mph`; return `<div class="cc${x.big? " big" : ""}" data-m="${x.name}"><span>${x.name}<small>${x.ref}</small></span><span class="v num">${x.a}<i aria-label="to">→</i>${x.b}<small>mph</small></span><span class="d num">${w}<small>${x.d===0? "No change" : (x.d<0? "Lower" : "Higher")+(x.big? ", biggest change" : "")}</small></span></div>`; }).join("") + `</div>${jump}`; }
+  const h = `<div class="cmp-h"><h3>Compare hours</h3></div><div class="ct" role="table" aria-label="Two hours side by side"><div class="ch" role="row"><div class="lb" role="columnheader"></div>${head(1,a,sa)}${two? head(2,b,stat) : `<div class="when ask" role="columnheader"><b><em>2</em><span>Pick an hour</span></b>on the forecast bar</div>`}<div class="d" role="columnheader">Change</div></div>${rows}
+    <div class="cw" role="row"><div class="lb" role="rowheader">Why</div>${cell("y",`<em>1</em><span>${esc(why(ea,sa))}</span>`)}${cell("y",two? `<em>2</em><span>${esc(why(ev,stat))}</span>` : "")}<div class="d" role="cell"></div></div></div>
+    ${two? `<p class="note">${a===b? "Both are the same hour. Pick" : "To change hour 2, pick"} another hour on the forecast bar.</p>` : ""}${jump}`;
   const act = document.activeElement, k = act && act.closest && act.closest("#cmp [data-act]"), name = k && k.dataset.act; $("cmp").innerHTML = h; if(name){ const f = $("cmp").querySelector(`[data-act=${name}]`); (f||$("cmp")).focus({preventScroll:true}); }
 }
 $("cmpGo").addEventListener("click", ()=>CMP? endCompare() : startCompare());
