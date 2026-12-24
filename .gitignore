@@ -1,0 +1,4 @@
+tests/kmz/
+shots/
+__pycache__/
+node_modules/
