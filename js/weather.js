@@ -77,7 +77,7 @@ function draw(full){
   const mins = (Date.now()-S.loadedAt)/60e3, u = $("upd"), old = mins>STALE_MIN; u.classList.toggle("stale", old); u.textContent = `Updated ${fmtTime(S.loadedAt)}${old? `, ${r0(mins)} min old` : ""}`;
   $("locName").textContent = S.loc.name || `${S.loc.lat.toFixed(3)}, ${S.loc.lon.toFixed(3)}`;
   const A = ev.air;
-  $("foot").innerHTML = `<nav><button class="btn2" id="airBtn" data-l="${A.val==="…"? "" : A.l}">${ic(A.l===0? "ok" : "air")}Airspace: ${esc(A.val==="…"? "checking" : A.val.charAt(0).toLowerCase()+A.val.slice(1))}</button>${S.air && !S.air.tfr.ok? `<a class="btn2" href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">Check TFRs</a>` : ""}<a class="btn2" href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">Check NOTAMs</a></nav>Weather: Open-Meteo, National Weather Service. Airspace: FAA.<br>A planning aid. The pilot in command makes the final call.`;
+  $("foot").innerHTML = `<nav><button class="btn2" id="airBtn" data-l="${A.val==="…"? "" : A.l}">${ic(A.l===0? "ok" : "air")}Airspace: ${esc(A.val==="…"? "checking" : A.val.charAt(0).toLowerCase()+A.val.slice(1))}</button>${S.air && !S.air.tfr.ok? `<a class="btn2" href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">Check TFRs</a>` : ""}<a class="btn2" href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">Check NOTAMs</a></nav>Weather: Open-Meteo, National Weather Service. Airspace: FAA${S.air && S.air.tfr.ok? `, TFRs as of ${tfrWhen(S.air.tfr.at)}` : ""}.<br>A planning aid. The pilot in command makes the final call.`;
   fitScreen();
 }
 
@@ -102,6 +102,7 @@ function explain(t){
 $("grid").addEventListener("click", e=>{ const b = e.target.closest(".tile"); if(b && lastEval){ const t = lastEval.tiles.find(x=>x.id===b.dataset.id); if(t) explain(t); } });
 $("foot").addEventListener("click", e=>{ if(e.target.closest("#airBtn") && lastEval) airInfo(lastEval.air); });
 
+const tfrWhen = t => `${fmtDay(t)===fmtDay(Date.now())? "" : fmtDay(t)+" "}${fmtTime(t)}`;
 /* What the app checked, and what it can't. "All clear" needs every FAA check to load and find nothing. NOTAMs are always the pilot's to check. */
 function airInfo(t){
   const A = S.air, row = (ok,name,text,link)=>`<div class="ck" data-ok="${ok}">${ic(ok? "ok" : "warn")}<div><b>${name}</b><p>${text}</p>${link||""}</div></div>`;
@@ -111,7 +112,7 @@ function airInfo(t){
     $("tsBody").innerHTML = `<div class="res"><b>${t.val}</b></div>${t.detail.length? `<ul class="why airw">${A.items.slice().sort((a,b)=>b.l-a.l).map(i=>`<li data-l="${i.l}"><span>${esc(i.t)}</span></li>`).join("")}</ul>` : ""}<h3>Check yourself</h3>
       ${row(false,"NOTAMs",ids.length? `Not part of this check. Search for ${esc(listAnd(ids))}, the closest public airports.` : "Not part of this check. Search for the airports closest to you.",`<a class="btn2" href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">Check NOTAMs</a>`)}
       ${A.tfr.ok? "" : row(false,"Temporary flight restrictions","The FAA list isn't available in the app right now. Look for your area on the FAA site.",`<a class="btn2" href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">Check TFRs</a>`)}
-      <h3>Checked by the app</h3>${A.groups.filter((g,i)=>i<3 || g[1]).map(([n,ok],i)=>row(ok,n, !ok? "FAA data didn't load, so this wasn't fully checked." : (A.items.length? "Checked. Anything found is listed above." : "None found at this spot.")+(i===3? ` FAA list from ${fmtTime(A.tfr.at)}.` : ""))).join("")}`; }
+      <h3>Checked by the app</h3>${A.groups.filter((g,i)=>i<3 || g[1]).map(([n,ok],i)=>row(ok,n, !ok? "FAA data didn't load, so this wasn't fully checked." : (A.items.length? "Checked. Anything found is listed above." : "None found at this spot.")+(i===3? ` FAA list from ${tfrWhen(A.tfr.at)}. It updates once a day, so newer ones won't show.` : ""))).join("")}`; }
   openSheet("tileSheet");
 }
 

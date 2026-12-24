@@ -136,8 +136,9 @@ async function faa(layer, lat, lon, mi, geom, where, max){
 }
 const pick = (a, keys) => { for(const k of keys){ for(const n in a){ if(n.toLowerCase()===k && a[n]!=null && String(a[n]).trim()!=="") return String(a[n]).trim(); } } return ""; };
 /* Temporary flight restrictions. The FAA site can't be read from another web page, so the app reads a copy of the FAA list, with its shapes, kept on this repo's faa-data branch.
+   The copy is made once a day, just after midnight Central, so the screen always says when it is from: one issued later that day is not in it.
    No copy, or an old one, counts as not checked. */
-const TFR_URL = "https://raw.githubusercontent.com/Choff461/flight-check/faa-data/tfr.json", TFR_MAX_MIN = 90, TFR_NEAR = 5;
+const TFR_URL = "https://raw.githubusercontent.com/Choff461/flight-check/faa-data/tfr.json", TFR_MAX_MIN = 27*60, TFR_NEAR = 5;
 function shapeMiles(lat, lon, polys){ // 0 inside, otherwise miles to the nearest edge
   if(polys.some(rings=>pip(lon, lat, rings))) return 0;
   const kx = 69.172*Math.cos(lat*Math.PI/180), ky = 69.05; let best = Infinity;
@@ -151,7 +152,7 @@ function checkTFRs(data, lat, lon, state, now){
     if(!t.shape){ if(t.state===state) items.push({l:1, t:`Temporary flight restriction in ${state} with no map. See if it covers you. ${tag}`}); continue; }
     const d = shapeMiles(lat, lon, t.shape); if(d>TFR_NEAR) continue;
     items.push(d>0? {l:1, t:`Temporary flight restriction ${d<1? "less than 1 mile" : `about ${Math.round(d)} mile${Math.round(d)>1?"s":""}`} away. ${tag}`} : later? {l:1, t:`A temporary flight restriction is coming to this spot. ${tag}`} : {l:3, t:`Inside a temporary flight restriction. Don't fly while it is in effect. ${tag}`}); }
-  return {ok:true, items, at:data.at};
+  return {ok:true, items, at:data.at, wide:data.tfrs.filter(t=>!t.shape && t.state==="USA").length}; // nationwide notices have no spot to match
 }
 async function fetchAirspace(lat, lon, state){
   const items = []; let checked = 0;
