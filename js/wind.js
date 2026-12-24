@@ -60,6 +60,7 @@ function drawHours(ev, nowEv, stat){
   tl.addEventListener("keydown", e=>{ if(!S.wx) return; const c = S.sel==null? -1 : S.sel, k = {ArrowRight:c+1, ArrowUp:c+1, ArrowLeft:c-1, ArrowDown:c-1, Home:-1, End:999, PageUp:c+6, PageDown:c-6}[e.key]; if(k!==undefined){ e.preventDefault(); pickHour(Math.max(-1,k)); } });
   $("nowBtn").addEventListener("click", ()=>pickHour(-1));
   let w0 = 0; new ResizeObserver(()=>{ const w = tl.clientWidth; if(w && w!==w0){ w0 = w; if(S.wx) render(false); } }).observe(tl);
+  let sc = ""; new ResizeObserver(()=>{ const e = $("wxScene"), k = e.clientWidth+"x"+e.clientHeight; if(e.clientWidth && k!==sc){ sc = k; if(S.wx) render(false); } }).observe($("wxScene"));
 }
 
 /* ---------- Dock and flight height ---------- */

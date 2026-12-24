@@ -7,6 +7,7 @@ const MATE = {gust:"wind", wind:"gust", temp:"wind", ice:"temp", precip:"vis", v
 const snap = () => S.sel==null? S.wx.cur : S.wx.hours[S.sel];
 const hourName = (t, tz) => fmtTime(t, tz, {minute:undefined});
 const STALE_MIN = 30;
+const oneScreen = matchMedia("(min-width:1200px) and (min-height:720px)");   // same numbers as the one-screen block in app.css
 
 /* The next stretch of forecast the existing assessment calls good, with nothing missing. */
 function improveAt(from){ for(let i=from;i<LV.length;i++) if(LV[i].l<2 && !LV[i].gap) return i; return -1; }
@@ -49,10 +50,11 @@ function draw(full){
   const read = t => { const long = String(t.val).length>5 && !t.unit; return `<div><b class="num${/^[\d~—+.,−-]+$/.test(t.val)? "" : " txt"}">${t.val}</b>${t.unit?`<i>${t.unit}</i>`:""}<span>${t.label}${t.id==="wind"? ` at ${S.set.alt} ft` : t.id==="gust"? (t.val==="—"? "" : t.est? ` at ${S.set.alt} ft, estimated${t.ground? `; ${t.sub}` : ""}` : " at ground") : t.id==="temp"? " at ground" : ""}</span></div>`; };
   const lead = drv && T(drv.id) || (state===-1? ev.gaps[0] : T("gust")), mate = T(MATE[lead.id]||"wind");
   const items = ev.reasons.slice(0,6).map(r=>`<li data-l="${r.l}"><span>${esc(r.title)}${r.l===2 && r.risk? `<small>${esc(r.risk)}</small>` : ""}</span></li>`)
-    .concat(state===-1 && !wait || (gap&&!wait)? ev.gaps.map(t=>`<li data-l="-1"><span>${t.label}: ${esc(t.calc.why)}</span></li>`) : []);
-  const from = isNow? 0 : S.sel;
+    .concat(state===-1 && !wait || (gap&&!wait)? ev.gaps.map(t=>`<li data-l="-1"><span>${t.label}<q>: ${esc(t.calc.why)}</q></span></li>`) : []);
+  const from = isNow? 0 : S.sel, age = (Date.now()-S.loadedAt)/60e3;
   const vd = $("verdict"); vd.dataset.l = state;
   vd.innerHTML = `<div class="dec-h">${ic(wait? "load" : LICON[state], wait? "spin" : "")}<div><h2>${title}</h2><p>${esc(sub)}</p></div></div>
+    ${age>STALE_MIN? `<p class="oldwx">${ic("warn")}<span>This weather is ${age<120? r0(age)+" minutes" : r0(age/60)+" hours"} old. Check the internet connection.</span></p>` : ""}
     <div class="reads">${read(lead)}${mate? read(mate) : ""}</div>
     ${items.length? `<ul class="why">${items.join("")}</ul>` : ""}
     ${ev.tip? `<p class="note">${ev.tip}</p>` : ""}
@@ -76,7 +78,11 @@ function draw(full){
   $("locName").textContent = S.loc.name || `${S.loc.lat.toFixed(3)}, ${S.loc.lon.toFixed(3)}`;
   const A = ev.air;
   $("foot").innerHTML = `<nav><button class="btn2" id="airBtn">${ic("air")}Airspace: ${esc(A.val==="…"? "checking" : A.val==="—"? "not available" : A.val.toLowerCase())}</button><a class="btn2" href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">Flight restrictions</a><a class="btn2" href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">NOTAMs</a></nav>Weather: Open-Meteo, National Weather Service. Airspace: FAA.<br>A planning aid. The pilot in command makes the final call.`;
+  fitScreen();
 }
+
+/* One-screen view: when the status card has more to say, trim the weather cards, then its own secondary lines, one step at a time. Reasons always stay. */
+function fitScreen(){ const pg = $("pgWx"), v = $("verdict"); if(!oneScreen.matches || pg.hidden){ pg.dataset.fit = 0; return; } for(let n=0;n<=5;n++){ pg.dataset.fit = n; if(v.scrollHeight<=v.clientHeight+1) break; } }
 
 /* ---------- Why this result: shows the calc record made by the same evaluate() call that produced the card ---------- */
 function explain(t){
@@ -176,9 +182,17 @@ async function loadAll(fresh){
   const b = fetchNWS(L.lat, L.lon).then(n=>{ if(live()){ S.nws = n; render(); } return n; }).catch(()=>null);
   Promise.all([a,b]).then(()=>{ if(live()){ S.busy = false; render(); } });
   b.then(n=>live()? fetchAirspace(L.lat, L.lon, n&&n.state) : null).then(x=>{ if(live() && x){ S.air = x; render(); } }).catch(()=>{ if(live()){ S.air = {items:[], checked:0, total:7, tfr:null}; render(); } });
-  if(S.kp==null || S.kp==="x" || fresh) fetchKp().then(k=>{ S.kp = k; render(); }).catch(()=>{ if(typeof S.kp!=="number"){ S.kp = "x"; render(); } });
-  if(!S.tle) fetchTLE().then(t=>{ S.tle = t.length? t : "x"; render(); }).catch(()=>{ S.tle = "x"; render(); });
+  // Left open all day, these would otherwise be read once and never again
+  const due = (k,h) => !(S[k+"At"] > Date.now()-h*HOUR);
+  if(S.kp==null || S.kp==="x" || fresh || due("kp",.5)) fetchKp().then(k=>{ S.kp = k; S.kpAt = Date.now(); render(); }).catch(()=>{ if(typeof S.kp!=="number"){ S.kp = "x"; render(); } });
+  if(!S.tle || due("tle",12)) fetchTLE().then(t=>{ S.tle = t.length? t : "x"; S.tleAt = Date.now(); render(); }).catch(()=>{ if(!S.tle) S.tle = "x"; render(); });
 }
 $("verdict").addEventListener("click", e=>{ if(e.target.closest("#retry") && S.loc) loadAll(true); });
 setInterval(()=>{ if(document.visibilityState==="visible") loadAll(false); }, 5*60e3);
+/* One-screen desktop view, made to be left up. Someone else's picked hour must not be read as the weather now, so it goes back to now when nobody has touched it. */
+const IDLE_MIN = 5;
+let touched = Date.now(); for(const k of ["pointerdown","pointermove","keydown","wheel"]) addEventListener(k, ()=>{ touched = Date.now(); }, {passive:true, capture:true});
+const idle = () => Date.now()-touched > IDLE_MIN*60e3;
+setInterval(()=>{ if(!oneScreen.matches || $("pgWx").hidden || !S.wx || !idle()) return; closeSheets(); if(CMP || S.sel!=null){ endCompare(true); S.sel = null; render(false); } }, 15e3);
+setInterval(()=>{ if(document.visibilityState==="visible" && idle()) checkUpdate(); }, 30*60e3);
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && S.loadedAt && Date.now()-S.loadedAt>3*60e3) loadAll(false); });

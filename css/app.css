@@ -102,7 +102,7 @@ select option{background:var(--card);color:var(--ink)}
 .why{display:grid;gap:9px;font-size:15.5px;line-height:1.35}
 .why li{display:grid;grid-template-columns:10px 1fr;gap:10px}.why li::before{content:"";width:9px;height:9px;border-radius:50%;margin-top:6px;background:var(--c,var(--ok-fill))}
 .why li[data-l="1"]{--c:var(--adv)}.why li[data-l="2"]{--c:var(--emg-fill)}.why li[data-l="3"]{--c:var(--stop-fill)}.why li[data-l="-1"]{--c:var(--gap)}
-.why small{display:block;color:var(--mute);font-size:14px;margin-top:1px}
+.why q{quotes:none}.why small{display:block;color:var(--mute);font-size:14px;margin-top:1px}
 .win{margin-top:auto;display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:11px;background:var(--card2);font-size:15px;line-height:1.35}.win .ic{width:20px;height:20px;color:var(--accent-ink)}
 /* timeline: blocks and tick labels are separate rows, both placed by time (--x slot, --n slots) */
 .hours{padding:12px 14px}
@@ -336,3 +336,40 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition:none!important}.sr-row.chg dd{outline:2px solid var(--accent)}}
 @media(max-width:374px){.tile{column-gap:5px;padding-left:11px;padding-right:9px}.tile>.ic{width:21px;height:21px}.tile .lab{font-size:13.5px}}
 @media(max-width:339px){.tile{grid-template-columns:1fr auto}.tile>.ic{display:none}}
+.oldwx{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1.5px solid var(--emg-fill);background:var(--emg-bg);font-weight:650;font-size:15px;line-height:1.35}.oldwx .ic{color:var(--emg);width:21px;height:21px;flex:none}
+
+/* One screen: on a desktop the whole Weather tab fits the window. --u is one pixel on a 940 px tall window and grows with a bigger screen. */
+@media (min-width:1200px) and (min-height:720px){
+  body:has(#pgWx:not([hidden])){padding-bottom:0}body:has(#pgWx:not([hidden])) .hdr-in{max-width:max(1480px,160dvh)}
+  #pgWx:not([hidden]){--u:clamp(.8px,min(100dvh/940,100vw/1560),2.4px);height:calc(100dvh - 65px);max-width:max(1480px,160dvh);display:grid;gap:calc(var(--u)*12);padding:calc(var(--u)*12) 24px calc(var(--u)*9);
+    grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:auto minmax(0,auto) minmax(min-content,1fr) auto auto}
+  #pgWx>.head,#pgWx>.hours,#pgWx>.foot{grid-column:1/-1}
+  #pgWx .wx-top{display:contents}#pgWx .windc{grid-column:1;grid-row:2/4;min-height:0;contain:size}#pgWx .dec{grid-column:2;grid-row:2;min-height:0;overflow:auto}#pgWx .grid{grid-column:2;grid-row:3;min-height:0}
+  #pgWx .head h1{font-size:calc(var(--u)*29)}#pgWx .pick{height:44px}
+  #pgWx .windc .scene{min-height:0;flex:1 1 0}
+  #pgWx .byh{font-size:max(15px,var(--u)*17);padding:calc(var(--u)*9) 14px calc(var(--u)*7)}
+  #pgWx .spot{padding:calc(var(--u)*9) calc(var(--u)*13)}#pgWx .spot strong{font-size:max(14.5px,var(--u)*16)}#pgWx .nums{margin-top:calc(var(--u)*4)}#pgWx .nums b{font-size:max(22px,var(--u)*28)}#pgWx .nums small,#pgWx .nums i{font-size:max(13px,var(--u)*14)}
+  #pgWx .spot .nums .nd{font-size:max(15px,var(--u)*17)}#pgWx .wact{padding:calc(var(--u)*9) 10px}#pgWx .wact .btn2{min-height:44px;height:44px}
+  #pgWx.comparing .scene{display:none}#pgWx .cmp:not([hidden]){overflow:auto;min-height:0;flex:1;display:flex;flex-direction:column;padding-top:calc(var(--u)*10)}#pgWx .ccs{flex:0 1 calc(var(--u)*250);grid-auto-rows:minmax(min-content,1fr)}#pgWx .two{flex:0 1 auto}#pgWx .when{padding:calc(var(--u)*13) 14px}#pgWx .cc{align-content:center}
+  #pgWx .cc .v{font-size:max(21px,var(--u)*34)}#pgWx .cc .d{font-size:max(17px,var(--u)*24)}#pgWx .cc>span:first-child{font-size:max(15px,var(--u)*18)}#pgWx .when,#pgWx .when>b{font-size:max(15px,var(--u)*17)}
+  #pgWx .dec{padding:calc(var(--u)*15) calc(var(--u)*18);gap:calc(var(--u)*11)}#pgWx .dec-h .ic{width:calc(var(--u)*46);height:calc(var(--u)*46)}#pgWx .dec-h h2{font-size:calc(var(--u)*33)}
+  #pgWx .dec-h p,#pgWx .reads span,#pgWx .win,#pgWx .dec .note{font-size:max(13.5px,var(--u)*15);line-height:1.32}#pgWx .reads{padding:calc(var(--u)*11) 0}#pgWx .reads b{font-size:calc(var(--u)*46)}#pgWx .reads b.txt{font-size:calc(var(--u)*30);line-height:calc(var(--u)*46)}#pgWx .reads i{font-size:max(15px,var(--u)*19)}
+  #pgWx .why{gap:calc(var(--u)*6);font-size:max(14px,var(--u)*16)}#pgWx .why small{font-size:max(13px,var(--u)*14)}#pgWx .win{padding:calc(var(--u)*9) 13px}
+  #pgWx .grid{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(min-content,1fr);gap:calc(var(--u)*10)}
+  #pgWx .tile{min-height:0;padding:calc(var(--u)*12) calc(var(--u)*12) calc(var(--u)*9);gap:0 calc(var(--u)*8);align-content:start}#pgWx .tile>.ic{width:calc(var(--u)*23);height:calc(var(--u)*23)}#pgWx .tile .lab{font-size:max(13px,var(--u)*14.5)}#pgWx .tile .val{font-size:max(22px,var(--u)*33);margin-top:calc(var(--u)*6)}#pgWx .tile .val small{font-size:max(13px,var(--u)*16)}#pgWx .tile .sub{font-size:max(12.5px,var(--u)*13.5);line-height:1.25}
+  #pgWx .hours{padding:calc(var(--u)*9) 14px;display:grid;grid-template-columns:1fr auto;align-items:center}#pgWx .hours-h{grid-column:1/-1;margin-bottom:calc(var(--u)*4)}#pgWx .tl{grid-column:1/-1}#pgWx .hours-h h2{font-size:max(15px,var(--u)*18)}#pgWx .hours-h p{font-size:max(14.5px,var(--u)*17)}#pgWx .hours-h .btn2{min-height:40px;height:40px}
+  #pgWx .tl-b{height:max(54px,var(--u)*66)}#pgWx .tl-b b{font-size:max(14px,var(--u)*16)}#pgWx .tl-t{font-size:max(12.5px,var(--u)*14);height:max(26px,var(--u)*29)}#pgWx .key{margin-top:0;font-size:max(12.5px,var(--u)*13.5)}
+  /* More to say: weather.js raises data-fit until the status card shows all of it */
+  #pgWx:not([data-fit="0"]) .tile{padding-top:calc(var(--u)*7);padding-bottom:calc(var(--u)*6)}#pgWx:not([data-fit="0"]) .tile .val{font-size:max(20px,var(--u)*26);margin-top:0}
+  #pgWx:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"]) .why small{display:none}
+  #pgWx:is([data-fit="3"],[data-fit="4"],[data-fit="5"]) .tile .sub{display:none}#pgWx:is([data-fit="3"],[data-fit="4"],[data-fit="5"]) .reads{padding:calc(var(--u)*6) 0}#pgWx:is([data-fit="3"],[data-fit="4"],[data-fit="5"]) .reads b{font-size:calc(var(--u)*34)}#pgWx:is([data-fit="3"],[data-fit="4"],[data-fit="5"]) .dec{gap:calc(var(--u)*7);padding-block:calc(var(--u)*9)}
+  #pgWx:is([data-fit="4"],[data-fit="5"]) .dec .note{display:none}#pgWx:is([data-fit="4"],[data-fit="5"]) .why{gap:1px;line-height:1.22}#pgWx[data-fit="5"] .why{grid-template-columns:1fr 1fr}#pgWx[data-fit="5"] .why li:not([data-l="-1"]){grid-column:1/-1}#pgWx[data-fit="5"] .why q{display:none}#pgWx[data-fit="5"] .reads,#pgWx[data-fit="5"] .dec-h p{display:none}#pgWx[data-fit="5"] .win{padding-block:4px}#pgWx[data-fit="5"] .dec{gap:5px;padding-block:6px}
+  #pgWx .foot{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 2px;text-align:right;font-size:13px;line-height:1.35}#pgWx .foot nav{margin:0;flex-wrap:nowrap;flex:none}#pgWx .foot .btn2{min-height:36px;height:36px;font-size:13.5px}
+}
+/* Shorter windows: the wind cards move beside the picture so it keeps its height */
+@media (min-width:1200px) and (min-height:720px) and (max-height:899px){
+  #pgWx .windc{display:grid;grid-template-columns:minmax(0,1fr) 216px;grid-template-rows:minmax(0,1fr) auto}
+  #pgWx .windc .scene{grid-row:1/3;height:100%}#pgWx .spots{grid-template-columns:1fr}#pgWx .wact{align-self:end}#pgWx #byH{min-height:0}#pgWx .cmp-go{padding:0 6px;min-width:0}#pgWx .cmp-go .ic{display:none}
+  #pgWx.comparing .windc{display:flex}#pgWx.comparing .wact{align-self:stretch}#pgWx .when{padding:7px 11px}#pgWx .cmp .btn{min-height:40px;height:40px;margin-top:6px;flex:none}#pgWx .cmp-h{margin-bottom:4px}#pgWx .cc{padding-block:6px}
+}
+@media (min-width:1200px) and (max-width:1399px) and (min-height:720px){#pgWx .tile>.ic{display:none}#pgWx .tile{grid-template-columns:1fr auto}}
