@@ -9,4 +9,5 @@ The baseline in `baseline/outputs.json.gz` was captured from the app before the 
     node tests/app.cjs /tmp/base.html     # converter, themes, selection, keyboard, touch size, contrast
     node tests/wind.cjs                   # timeline, dock and flight-height wind, hour comparison
     node tests/screen.cjs                 # one-screen desktop view and leaving it up all day
+    node tests/air.cjs                    # airspace: what is found, missing FAA data, never "Clear"
     node tests/shots.cjs shots            # full-page screenshots

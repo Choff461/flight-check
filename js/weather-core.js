@@ -129,8 +129,8 @@ async function fetchNWS(lat, lon){
 
 /* ---------- Data: FAA airspace (US) ---------- */
 function pip(lon, lat, rings){ let inside=false; for(const ring of rings){ for(let i=0,j=ring.length-1;i<ring.length;j=i++){ const xi=ring[i][0], yi=ring[i][1], xj=ring[j][0], yj=ring[j][1]; if(((yi>lat)!==(yj>lat)) && (lon < (xj-xi)*(lat-yi)/(yj-yi)+xi)) inside=!inside; } } return inside; }
-async function faa(layer, lat, lon, mi, geom){
-  const u = `https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/${layer}/FeatureServer/0/query?where=1%3D1&geometry=${lon.toFixed(5)}%2C${lat.toFixed(5)}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects${mi?`&distance=${mi}&units=esriSRUnit_StatuteMile`:""}&outFields=*&returnGeometry=${geom?"true":"false"}&outSR=4326&geometryPrecision=4&resultRecordCount=25&f=json`;
+async function faa(layer, lat, lon, mi, geom, where, max){
+  const u = `https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/${layer}/FeatureServer/0/query?where=${encodeURIComponent(where||"1=1")}&geometry=${lon.toFixed(5)}%2C${lat.toFixed(5)}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects${mi?`&distance=${mi}&units=esriSRUnit_StatuteMile`:""}&outFields=*&returnGeometry=${geom?"true":"false"}&outSR=4326&geometryPrecision=4&resultRecordCount=${max||25}&f=json`;
   const j = await getJSON(u, {timeout:15000}); if(j.error) throw new Error(j.error.message||"FAA error");
   return (j.features||[]).map(f=>({a:f.attributes||{}, inside: geom && f.geometry && f.geometry.rings ? pip(lon,lat,f.geometry.rings) : !mi}));
 }
@@ -144,13 +144,19 @@ async function fetchAirspace(lat, lon, state){
     ["Prohibited_Areas", 3, true, f=>{ const n = pick(f.a,["name","ident"])||"prohibited area"; return f.inside? {l:3, t:`Inside prohibited area ${n}.`} : {l:1, t:`Prohibited area ${n} within 3 miles.`}; }],
     ["Special_Use_Airspace", 0, false, f=>{ const ty = pick(f.a,["type_code","type"]).toUpperCase(); const n = pick(f.a,["name","ident"]); if(ty==="R") return {l:2, t:`Inside restricted area ${n}. Do not fly while it is active without the controlling agency's permission.`}; if(ty==="P") return {l:3, t:`Inside prohibited area ${n}.`}; return null; }],
     ["Stadiums", 3.45, false, f=>({l:1, t:`Stadium within 3 nautical miles (${pick(f.a,["name","stadium","venue"])||"stadium"}). No flying during major events, from one hour before to one hour after.`})],
-    ["FAA_UAS_FacilityMap_Data", 0, false, f=>{ const c = f.a.CEILING, n = pick(f.a,["apt1_name","apt1_icao","apt1_faaid"])||"an airport"; return {l:1, t:`Controlled airspace near ${n}. FAA authorization is required here${c!=null?`; the pre-approved ceiling is ${c} ft`:""}.`}; }]
+    ["FAA_UAS_FacilityMap_Data", 0, false, f=>{ const c = f.a.CEILING, n = pick(f.a,["apt1_name","apt1_icao","apt1_faaid"])||"an airport"; return {l:1, t:`Controlled airspace near ${n}. FAA authorization is required here${c!=null?`; the pre-approved ceiling is ${c} ft`:""}.`}; }],
+    // Controlled airspace that starts at the ground. Extensions (E3, E4) don't need a drone authorization.
+    ["Class_Airspace", 0, false, f=>{ const c = pick(f.a,["local_type"]).replace("CLASS_",""); return /^(B|C|D|E2)$/.test(c) && f.a.LOWER_VAL===0? {l:1, t:`Class ${c[0]} airspace starts at the ground here (${pick(f.a,["ident","name"])}). FAA authorization is required.`} : null; }]
   ];
   const res = await Promise.allSettled(jobs.map(j=>faa(j[0], lat, lon, j[1], j[2])));
   res.forEach((r,i)=>{ if(r.status!=="fulfilled") return; checked++; const seen = new Set(); r.value.forEach(f=>{ const it = jobs[i][3](f); if(it && !seen.has(it.t)){ seen.add(it.t); items.push(it); } }); });
-  let tfr = null;
-  if(state){ try{ const list = await getJSON("https://tfr.faa.gov/tfrapi/getTfrList", {timeout:9000}); tfr = list.filter(x=>x.state===state).map(x=>({id:x.notam_id, type:x.type, desc:x.description})); }catch(e){ tfr = null; } }
-  return { items, checked, total:jobs.length, tfr, state };
+  // The FAA blocks web pages from reading temporary restrictions and NOTAMs, so those two are always the pilot's to check.
+  // The nearest public airports are what to type into the NOTAM search.
+  let airports = []; try{ const dms = v => { const m = /^(\d+)-(\d+)-([\d.]+)([NSEW])$/.exec(v||""); return m? (+m[1] + m[2]/60 + m[3]/3600)*(/[SW]/.test(m[4])? -1 : 1) : NaN; };
+    airports = (await faa("US_Airport", lat, lon, 30, false, "PRIVATEUSE=0 AND OPERSTATUS='OPERATIONAL'", 300)).map(f=>f.a).filter(a=>a.PRIVATEUSE===0 && a.OPERSTATUS==="OPERATIONAL" && a.TYPE_CODE==="AD" && a.IDENT).map(a=>({id:a.IDENT, name:a.NAME, d:distMi(lat,lon,dms(a.LATITUDE),dms(a.LONGITUDE))})).filter(a=>a.d<=30).sort((p,q)=>p.d-q.d).slice(0,3); }catch(e){}
+  const ok = (...n) => n.every(k=>res[jobs.findIndex(j=>j[0]===k)].status==="fulfilled");
+  const groups = [["No-fly zones and restricted areas", ok("DoD_Mar_13","Part_Time_National_Security_UAS_Flight_Restrictions","National_Defense_Airspace_TFR_Areas","Prohibited_Areas","Special_Use_Airspace")], ["Controlled airspace", ok("FAA_UAS_FacilityMap_Data","Class_Airspace")], ["Stadiums", ok("Stadiums")]];
+  return { items, checked, total:jobs.length, groups, airports, state };
 }
 
 /* ---------- Data: space weather + GNSS ---------- */
@@ -383,16 +389,10 @@ function evaluate(s, isNow){
       su.s==="night"? "Night: anti-collision lights required" : "Twilight: anti-collision lights required", "Obstacles and wires are harder to see, and visual sensors work poorly in the dark.",
       ["At night and in twilight, Part 107 requires anti-collision lighting visible for 3 statute miles.", su.rise? `Sunrise ${fmtTime(su.rise,tz)}.` : "", su.set? `Sunset ${fmtTime(su.set,tz)}.` : ""].filter(Boolean)); }
   // Airspace
-  { const A = S.air; let l = -1, val = "…", sub = "Checking FAA data", title = "", det = ["Checking FAA data for this spot."];
-    if(A){ if(A.checked===0){ val = "—"; sub = "FAA data unavailable"; det = ["Couldn't reach FAA airspace data. Check B4UFLY or your usual source before flying."]; }
-      else { const worst = A.items.reduce((m,i)=>Math.max(m,i.l),0); l = worst; val = worst===3? "No-fly" : worst===2? "Restricted" : worst===1? "Check" : "Clear";
-        sub = A.items.length? `${A.items.length} item${A.items.length>1?"s":""} to review` : "No restrictions found"; title = A.items.length? A.items.slice().sort((a,b)=>b.l-a.l)[0].t : "";
-        det = A.items.length? A.items.slice().sort((a,b)=>b.l-a.l).map(i=>i.t) : ["No no-fly zones, restricted areas or controlled airspace found at this spot."];
-        if(A.checked<A.total) det.push("Some FAA layers didn't respond, so this check is partial."); }
-      if(A.tfr && A.tfr.length) det.push(`${A.tfr.length} temporary flight restriction${A.tfr.length>1?"s":""} active somewhere in ${A.state}: ${A.tfr.slice(0,4).map(t=>esc(t.desc.split(",").slice(0,2).join(","))).join("; ")}. <a href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">Open the FAA list</a>`);
-      else if(A.tfr) det.push(`No temporary flight restrictions listed in ${A.state}.`);
-      else det.push(`<a href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">Check temporary flight restrictions</a>`);
-      det.push(`NOTAMs aren't included yet. <a href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">Search NOTAMs</a>`); }
+  { const A = S.air; let l = -1, val = "…", sub = "Checking FAA data", title = "", det = [];
+    if(A){ const list = A.items.slice().sort((a,b)=>b.l-a.l); l = list.length? list[0].l : -1; title = list.length? list[0].t : "";
+      val = l===3? "No-fly" : l===2? "Restricted" : l===1? "Check" : "Not fully checked"; // never "Clear": temporary restrictions and NOTAMs are not in it
+      sub = list.length? `${list.length} item${list.length>1?"s":""} to review` : "Check flight restrictions and NOTAMs"; det = list.map(i=>i.t); }
     add("air","Airspace", val,"", sub, l, title, "Flying in restricted airspace can bring FAA enforcement and conflicts with other aircraft.", det); }
   // Kp
   if(S.kp!=="x"){ const k = S.kp; const l = k==null? -1 : k>=7?2 : k>=5?1 : 0;
