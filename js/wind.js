@@ -78,7 +78,7 @@ function drawWind(ev, dock, box){
   const n = (v,l)=>`<span><b class="num">${v==null? "—" : v}</b><small>${v==null? l+" unavailable" : l}</small></span>`;
   const card = (k,l,name,w,g,gl)=>`<button class="spot" data-spot="${k}" data-l="${l}" aria-pressed="${SPOT===k}"><strong>${name}<em>mph</em></strong><span class="nums">${n(w,"wind")}${n(g,gl)}</span></button>`;
   const act = document.activeElement, keep = act && act.closest && act.closest("#spots .spot"), k = keep && keep.dataset.spot;
-  $("spots").innerHTML = card("ground", G.l, isDock()? "Dock" : "Launch pad", G.wind, G.gust, "gusts") + card("flight", F.l, `${alt} ft`, F.wind, F.used, F.used==null? "gusts" : F.est? "gusts, est." : "ground gusts");
+  $("spots").innerHTML = card("ground", G.l, isDock()? "Dock" : "Launch pad", G.wind, G.gust, "gusts") + card("flight", F.l, `${alt} ft`, F.wind, F.used, F.used==null? "gusts" : F.est? "est. gusts" : "ground gusts");
   if(k) $("spots").querySelector(`[data-spot=${k}]`).focus({preventScroll:true});
 
   // Compass: the label says where the wind comes from, the arrow where it is going
