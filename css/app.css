@@ -84,7 +84,7 @@ select option{background:var(--card);color:var(--ink)}
 .glass{position:absolute;background:var(--glass);border:1px solid var(--glass-line);color:var(--glass-ink);border-radius:11px;padding:8px 12px;font-size:14px;line-height:1.25}
 .glass b{display:block;font-size:19px;font-weight:750}.glass small{color:var(--glass-mute);font-size:13px}
 .sc-title{left:12px;top:12px}.sc-title b{font-size:17px}
-.sc-wind{right:12px;top:12px;display:flex;gap:10px;align-items:center}
+.sc-wind{right:12px;bottom:12px;display:flex;gap:10px;align-items:center}
 .sc-wind .ic{color:var(--flow)}
 .sc-note{left:12px;bottom:12px;font-size:13px;color:var(--glass-mute);padding:6px 10px}
 

@@ -111,7 +111,8 @@ function drawScan(t){
   g.beginPath(); S2.forEach((p,i)=>i? g.lineTo(p[0],p[1]) : g.moveTo(p[0],p[1])); g.lineWidth = 6; g.strokeStyle = hexA(col,.22); g.stroke(); g.lineWidth = 2.4; g.strokeStyle = col; g.stroke();
   if(!reduced.matches){ const b = S2[Math.round((Math.sin(t*.0023)*.5+.5)*N)]; g.beginPath(); g.moveTo(L[0],L[1]); g.lineTo(b[0],b[1]); g.lineWidth = 2; g.strokeStyle = hexA(col,.95); g.stroke(); }
   // dimensions, in the calculator's numbers
-  const tag = (s,x,y)=>{ g.font = '700 14px "Segoe UI",system-ui,sans-serif'; const m = g.measureText(s).width+18; x = Math.max(m/2+6, Math.min(w-m/2-6, x)); y = Math.max(16, Math.min(h-16, y)); g.fillStyle = css("--glass"); g.strokeStyle = css("--glass-line"); g.lineWidth = 1; g.beginPath(); g.roundRect(x-m/2,y-13,m,26,8); g.fill(); g.stroke(); g.fillStyle = css("--glass-ink"); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(s,x,y+.5); };
+  const crop = Math.max(0, (w-$("l3Scene").clientWidth)/2); // phones and narrow windows show only the middle of the frame
+  const tag = (s,x,y)=>{ g.font = '700 14px "Segoe UI",system-ui,sans-serif'; const m = g.measureText(s).width+18; x = Math.max(crop+m/2+8, Math.min(w-crop-m/2-8, x)); y = Math.max(16, Math.min(h-16, y)); g.fillStyle = css("--glass"); g.strokeStyle = css("--glass-line"); g.lineWidth = 1; g.beginPath(); g.roundRect(x-m/2,y-13,m,26,8); g.fill(); g.stroke(); g.fillStyle = css("--glass-ink"); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(s,x,y+.5); };
   const a = at(-half,-half*.5,0), b = at(half,-half*.5,0); g.strokeStyle = css("--glass-ink"); g.lineWidth = 1.6; g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); [a,b].forEach(p=>{ g.moveTo(p[0],p[1]-6); g.lineTo(p[0],p[1]+6); }); g.stroke();
   tag(`${Math.round(L3P.swath)} ft swath`, (a[0]+b[0])/2, (a[1]+b[1])/2+4);
   if(dx && dx/half>.3){ const p = at(dx,half*.3,0); tag(`${Math.round(L3P.swath*(1-side/100))} ft between lines`, p[0]+w*.17, p[1]); }
