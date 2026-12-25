@@ -154,6 +154,16 @@ function checkTFRs(data, lat, lon, state, now){
     items.push(d>0? {l:1, t:`Temporary flight restriction ${d<1? "less than 1 mile" : `about ${Math.round(d)} mile${Math.round(d)>1?"s":""}`} away. ${tag}`} : later? {l:1, t:`A temporary flight restriction is coming to this spot. ${tag}`} : {l:3, t:`Inside a temporary flight restriction. Don't fly while it is in effect. ${tag}`}); }
   return {ok:true, items, at:data.at, wide:data.tfrs.filter(t=>!t.shape && t.state==="USA").length}; // nationwide notices have no spot to match
 }
+/* The FAA map service has one request limit for everybody and turns requests away when busy. These maps change slowly, so a good answer for this spot
+   is asked for again after an hour, and still counts for a day if the FAA can't be reached. Only answers that loaded are kept. */
+const FAA_FRESH = 36e5, FAA_KEEP = 24*36e5;
+async function kept(spot, name, ask){
+  const read = () => { const c = store.get("faa",{}); return c && typeof c==="object"? c : {}; }, now = Date.now(), was = (read()[spot]||{})[name], age = was? now-was.at : Infinity;
+  if(age>=0 && age<FAA_FRESH) return was;
+  try{ const got = {at:now, v:await ask()}, c = read(); c[spot] = Object.assign({}, c[spot], {[name]:got}); const last = k => Math.max(...Object.values(c[k]).map(x=>x.at||0));
+    for(const k of Object.keys(c).sort((p,q)=>last(q)-last(p)).slice(4)) delete c[k]; store.set("faa", c); return got; }
+  catch(e){ if(age>=0 && age<FAA_KEEP) return was; throw e; }
+}
 async function fetchAirspace(lat, lon, state){
   const items = []; let checked = 0;
   const jobs = [
@@ -167,15 +177,16 @@ async function fetchAirspace(lat, lon, state){
     // Controlled airspace that starts at the ground. Extensions (E3, E4) don't need a drone authorization.
     ["Class_Airspace", 0, false, f=>{ const c = pick(f.a,["local_type"]).replace("CLASS_",""); return /^(B|C|D|E2)$/.test(c) && f.a.LOWER_VAL===0? {l:1, t:`Class ${c[0]} airspace starts at the ground here (${pick(f.a,["ident","name"])}). FAA authorization is required.`} : null; }]
   ];
-  const res = await Promise.allSettled(jobs.map(j=>faa(j[0], lat, lon, j[1], j[2])));
-  res.forEach((r,i)=>{ if(r.status!=="fulfilled") return; checked++; const seen = new Set(); r.value.forEach(f=>{ const it = jobs[i][3](f); if(it && !seen.has(it.t)){ seen.add(it.t); items.push(it); } }); });
+  const spot = lat.toFixed(4)+","+lon.toFixed(4); let oldest = Date.now();
+  const res = await Promise.allSettled(jobs.map(j=>kept(spot, j[0], async()=>{ const seen = new Set(); return (await faa(j[0], lat, lon, j[1], j[2])).map(j[3]).filter(it=>it && !seen.has(it.t) && seen.add(it.t)); })));
+  res.forEach(r=>{ if(r.status!=="fulfilled") return; checked++; oldest = Math.min(oldest, r.value.at); items.push(...r.value.v); });
   let tfr = {ok:false, items:[]}; try{ tfr = checkTFRs(await getJSON(`${TFR_URL}?t=${Math.floor(Date.now()/3e5)}`, {timeout:12000}), lat, lon, state, Date.now()); }catch(e){} items.push(...tfr.items);
   // The nearest public airports are what to type into the NOTAM search.
   let airports = []; try{ const dms = v => { const m = /^(\d+)-(\d+)-([\d.]+)([NSEW])$/.exec(v||""); return m? (+m[1] + m[2]/60 + m[3]/3600)*(/[SW]/.test(m[4])? -1 : 1) : NaN; };
-    airports = (await faa("US_Airport", lat, lon, 30, false, "PRIVATEUSE=0 AND OPERSTATUS='OPERATIONAL'", 300)).map(f=>f.a).filter(a=>a.PRIVATEUSE===0 && a.OPERSTATUS==="OPERATIONAL" && a.TYPE_CODE==="AD" && a.IDENT).map(a=>({id:a.IDENT, name:a.NAME, d:distMi(lat,lon,dms(a.LATITUDE),dms(a.LONGITUDE))})).filter(a=>a.d<=30).sort((p,q)=>p.d-q.d).slice(0,3); }catch(e){}
+    airports = (await kept(spot, "US_Airport", async()=>(await faa("US_Airport", lat, lon, 30, false, "PRIVATEUSE=0 AND OPERSTATUS='OPERATIONAL'", 300)).map(f=>f.a).filter(a=>a.PRIVATEUSE===0 && a.OPERSTATUS==="OPERATIONAL" && a.TYPE_CODE==="AD" && a.IDENT).map(a=>({id:a.IDENT, name:a.NAME, d:distMi(lat,lon,dms(a.LATITUDE),dms(a.LONGITUDE))})).filter(a=>a.d<=30).sort((p,q)=>p.d-q.d).slice(0,3))).v; }catch(e){}
   const ok = (...n) => n.every(k=>res[jobs.findIndex(j=>j[0]===k)].status==="fulfilled");
   const groups = [["No-fly zones and restricted areas", ok("DoD_Mar_13","Part_Time_National_Security_UAS_Flight_Restrictions","National_Defense_Airspace_TFR_Areas","Prohibited_Areas","Special_Use_Airspace")], ["Controlled airspace", ok("FAA_UAS_FacilityMap_Data","Class_Airspace")], ["Stadiums", ok("Stadiums")], ["Temporary flight restrictions", tfr.ok]];
-  return { items, checked, total:jobs.length, groups, tfr, airports, state };
+  return { items, checked, total:jobs.length, groups, tfr, airports, state, oldest };
 }
 
 /* ---------- Data: space weather + GNSS ---------- */
