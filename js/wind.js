@@ -64,8 +64,6 @@ function drawHours(ev, nowEv, stat){
 }
 
 /* ---------- Dock and flight height ---------- */
-const isDock = () => (DRONES.find(x=>x.id===S.droneId)||{tag:""}).tag.startsWith("Dock");
-const groundName = () => isDock()? "dock" : "launch pad";
 const fromTxt = d => d==null? "Direction unavailable" : `From ${compass(d)}`;
 let FLOW = null;
 function drawWind(ev, dock, box){
@@ -77,13 +75,13 @@ function drawWind(ev, dock, box){
     sp.style.left = Math.max(6-px, Math.min(sc.width-6-w-px, id==="hotFlight"? -34 : -50))+"px";
     if(id==="hotFlight") { const y = Math.min(32, py-50); sp.style.bottom = y+"px"; sp.previousElementSibling.style.height = Math.max(0,y-8)+"px"; } else { const y = Math.min(22, sc.height-50-py); sp.style.top = y+"px"; sp.previousElementSibling.style.height = Math.max(0,y-8)+"px"; } };
   const ac = box || {x:.43,y:.2,w:.44,h:.26}, gp = dock==="Dock 3"? [.325,.72] : dock==="Dock 2"? [.315,.72] : [.42,.79];
-  put("hotFlight", ac.x+ac.w*.52, ac.y+ac.h*.3, `At ${alt} ft`, SPOT==="flight"); put("hotGround", gp[0], gp[1], `At the ${groundName()}`, SPOT==="ground");
+  put("hotFlight", ac.x+ac.w*.52, ac.y+ac.h*.3, `At ${alt} ft`, SPOT==="flight"); put("hotGround", gp[0], gp[1], `At the dock`, SPOT==="ground");
 
   // Two cards, one layout: wind, then gusts. Everything else about them is behind the ? button.
   const n = (l,v)=>`<span><small>${l}</small>${v==null? `<b class="nd">No data</b>` : `<b class="num">${v}<i>mph</i></b>`}</span>`;
   const card = (k,name,w,g,gl)=>`<button class="spot" data-spot="${k}" aria-pressed="${SPOT===k}"><strong>${name}</strong><span class="nums">${n("Wind",w)}${n(gl,g)}</span></button>`;
   const act = document.activeElement, keep = act && act.closest && act.closest("#spots .spot"), k = keep && keep.dataset.spot, sp = $("spots");
-  sp.innerHTML = card("ground", `At the ${groundName()}`, G.wind, G.gust, "Gusts") + card("flight", `At ${alt} ft`, F.wind, F.used, F.est && F.used!=null? "Est. gusts" : "Gusts");
+  sp.innerHTML = card("ground", `At the dock`, G.wind, G.gust, "Gusts") + card("flight", `At ${alt} ft`, F.wind, F.used, F.est && F.used!=null? "Est. gusts" : "Gusts");
   sp.classList.toggle("long", [G.wind,G.gust,F.wind,F.used].some(v=>v!=null && String(v).length>2)); // 26.9 needs more room than 27
   if(k) sp.querySelector(`[data-spot=${k}]`).focus({preventScroll:true});
 
@@ -98,7 +96,7 @@ function windInfo(){
   if(!lastEval) return; const {ground:G, flight:F} = lastEval.at, alt = S.set.alt, dir = d => d==null? "Direction unavailable." : `Wind from ${compass(d)} (${r0(d)}°).`, p = x => `<p>${x}</p>`, T = id => lastEval.tiles.find(t=>t.id===id);
   const go = t => `<button class="it" data-why="${t.id}"><span>${t.label}<small>How it was checked against the ${esc(drone().name)}'s limits</small></span><b class="badge" data-l="${t.l}">${t.l<0? "Can't be checked" : t.l===0? "Within limits" : LNAME[t.l]}</b></button>`;
   $("tsTitle").textContent = "Wind by height";
-  $("tsBody").innerHTML = `<p class="note">${esc(stamp(S.sel))}</p><div class="lst">${go(T("wind"))}${go(T("gust"))}</div><h3>At the ${groundName()}</h3>${p(`33 ft above ground. ${dir(G.dir)} This is ${S.sel==null? "the weather model's current reading" : "a forecast"}, not a sensor.`)}<h3>At ${alt} ft</h3>${p(`${alt} ft above ground, worked out from the forecast at 33, 262 and 394 ft. ${dir(F.dir)} Change the height in Limits.`)}${p(F.used==null? "No gust data for this hour." : F.est? "There is no gust forecast this high, so the gust is an estimate: 1.2 times the wind." : "There is no gust forecast this high. The ground gust is stronger than the estimate this hour, so the gust shown is the ground gust.")}<h3>Arrows and source</h3>${p("Arrows point where the wind is going, looking north. They aren't to scale. Forecast from Open-Meteo.")}`;
+  $("tsBody").innerHTML = `<p class="note">${esc(stamp(S.sel))}</p><div class="lst">${go(T("wind"))}${go(T("gust"))}</div><h3>At the dock</h3>${p(`33 ft above ground. ${dir(G.dir)} This is ${S.sel==null? "the weather model's current reading" : "a forecast"}, not a sensor.`)}<h3>At ${alt} ft</h3>${p(`${alt} ft above ground, worked out from the forecast at 33, 262 and 394 ft. ${dir(F.dir)} Change the height in Limits.`)}${p(F.used==null? "No gust data for this hour." : F.est? "There is no gust forecast this high, so the gust is an estimate: 1.2 times the wind." : "There is no gust forecast this high. The ground gust is stronger than the estimate this hour, so the gust shown is the ground gust.")}<h3>Arrows and source</h3>${p("Arrows point where the wind is going, looking north. They aren't to scale. Forecast from Open-Meteo.")}`;
   openSheet("tileSheet");
 }
 $("tsBody").addEventListener("click", e=>{ const b = e.target.closest("[data-why]"); if(b && lastEval) explain(lastEval.tiles.find(t=>t.id===b.dataset.why)); });
