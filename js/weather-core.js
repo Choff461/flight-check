@@ -97,6 +97,19 @@ async function fetchRing(lat, lon, hold, disc){
   let near = null; arr.forEach((o,i)=>{ if(o && o.current && isThunder(o.current.weather_code)){ const r = pts[i][2]; if(near==null || r<near) near = r; } });
   return { near };
 }
+/* Open-Meteo allows 10,000 calls a day for one internet address, and every screen and phone behind it shares them. It counts each place as a call, so one
+   storm scan is 16 and one forecast is about 3. Its numbers move in 15-minute steps, so an answer is kept until the next quarter hour, also when the app is
+   closed and opened again. Asking more often only spends the limit: at every 5 minutes, two screens left up went over it. */
+const QUARTER = 9e5; let OM = {}, omWait = 0;
+const omSaved = (name, lat, lon) => { const all = store.get("om", null) || OM, c = all[name]; return c && c.v && isFinite(c.at) && c.at<=Date.now() && distMi(c.lat,c.lon,lat,lon)<.5? c : null; };
+async function quarterly(name, lat, lon, ask){
+  const now = Date.now(), was = omSaved(name, lat, lon), next = (Math.floor(now/QUARTER)+1)*QUARTER; if(was && was.at>=next-QUARTER) return was;
+  if(now<omWait) throw new Error("HTTP 429");
+  try{ const got = {lat, lon, at:now, v:await ask()}; OM = Object.assign({}, store.get("om", null) || OM, {[name]:got}); store.set("om", OM); return got; }
+  catch(e){ if(e.message==="HTTP 429") omWait = next; throw e; }
+}
+const getWeather = (lat, lon) => quarterly("wx", lat, lon, ()=>fetchWeather(lat, lon));
+const getRing = (lat, lon, hold, disc) => quarterly(`ring ${hold} ${disc}`, lat, lon, ()=>fetchRing(lat, lon, hold, disc));
 
 /* ---------- Data: National Weather Service (US) ---------- */
 async function fetchNWS(lat, lon){
@@ -111,6 +124,7 @@ async function fetchNWS(lat, lon){
   if(pt.status!=="fulfilled") return out;
   const P = pt.value.properties||{};
   if(P.relativeLocation && P.relativeLocation.properties){ out.state = P.relativeLocation.properties.state; out.place = P.relativeLocation.properties.city+", "+out.state; }
+  out.grid = P.forecastGridData; out.tz = P.timeZone; out.sun = P.astronomicalData;
   if(!P.observationStations) return out;
   const st = await getJSON(P.observationStations, H);
   const list = (st.features||[]).map(f=>({ id:f.properties.stationIdentifier, name:f.properties.name, d:distMi(lat,lon,f.geometry.coordinates[1],f.geometry.coordinates[0]) }))
@@ -125,6 +139,36 @@ async function fetchNWS(lat, lon){
       ts:/(^|\s)[+-]?TS[A-Z]*(\s|$)/.test(raw) || /thunder/i.test(txt), vcts:/(^|\s)VCTS(\s|$)/.test(raw), ltg:/\sLTG/.test(raw), ltgDsnt:/LTG\s?DSNT/.test(raw) }));
   });
   return out;
+}
+/* Backup weather, used when Open-Meteo can't be read: the National Weather Service forecast for this spot, in the same shape. It has no wind above 33 ft and there is
+   no storm scan with it, so those read as not checked. A saved Open-Meteo forecast up to 6 hours old fills in the wind at height, never lower than it said.
+   Anything it leaves out, and any unit or kind of weather the app doesn't know, stays missing. */
+const UOM = {"wmoUnit:degC":v=>v*1.8+32, "wmoUnit:km_h-1":v=>v*1000/MI, "wmoUnit:m":v=>v, "wmoUnit:mm":v=>v, "wmoUnit:percent":v=>v, "wmoUnit:degree_(angle)":v=>v};
+function gridLayer(layer, raw){ // blocks of one or more hours, each with one value
+  const to = raw? v=>v : UOM[layer && layer.uom], B = !layer || !to? [] : (layer.values||[]).map(x=>{ const [a,d] = String(x.validTime).split("/"), m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?)?$/.exec(d)||[], from = Date.parse(a), hrs = (+m[1]||0)*24+(+m[2]||0); return {from, to:from+hrs*36e5, hrs, v:x.value==null? null : to(x.value)}; });
+  return t => B.find(x=>t>=x.from && t<x.to) || {v:undefined};
+}
+/* Storms and freezing rain count at any chance. Other rain and snow count from "likely" or a 50% chance; below that only the chance is shown. */
+const NWS_CODE = {rain:[61,63,65], rain_showers:[80,81,82], drizzle:[51,53,55], snow:[71,73,75], snow_showers:[85,85,86], blowing_snow:[71,73,75], freezing_rain:[66,66,67], sleet:[66,66,67], freezing_drizzle:[56,56,57], fog:[45,45,45], freezing_fog:[48,48,48], ice_fog:[48,48,48], thunderstorms:[95,95,95], hail:[96,96,96]};
+const NWS_NONE = new Set(["haze","smoke","frost","ice_crystals","blowing_dust","blowing_sand"]); // seen in the visibility number instead
+function nwsCode(list, sky, pop){
+  if(!Array.isArray(list)) return null; const got = [];
+  for(const w of list){ if(!w || !w.weather || NWS_NONE.has(w.weather)) continue; const c = NWS_CODE[w.weather]; if(!c) return null;
+    const code = c[{moderate:1, heavy:2}[w.intensity]||0], wet = !isThunder(code) && !isFreezingPrecip(code) && !isFog(code);
+    if(wet && !(pop>=50) && !/^(likely|definite|numerous|widespread|occasional|periods|frequent|intermittent)$/.test(w.coverage||"definite")) continue; if(isFog(code) && w.coverage==="patchy") continue; got.push(code); }
+  const rank = c => isThunder(c)? 100+c : isFreezingPrecip(c)? 80+c/100 : CODE_INT[c]? 10*CODE_INT[c]+(isSnow(c)? 1 : 0) : 5;
+  return got.length? got.sort((a,b)=>rank(b)-rank(a))[0] : sky==null? null : sky<=12? 0 : sky<=37? 1 : sky<=75? 2 : 3;
+}
+async function fetchBackup(lat, lon, n, why){
+  if(!n || !n.grid) throw new Error("no backup"); const P = (await getJSON(n.grid, {headers:{Accept:"application/geo+json"}})).properties||{}, now = Date.now(), h0 = Math.floor(now/36e5)*36e5;
+  const L = {}; for(const k of ["temperature","dewpoint","relativeHumidity","skyCover","windDirection","windSpeed","windGust","probabilityOfPrecipitation","quantitativePrecipitation","snowfallAmount","ceilingHeight","visibility"]) L[k] = gridLayer(P[k]); L.weather = gridLayer(P.weather, true);
+  const c = omSaved("wx", lat, lon), old = c && now-c.at<6*36e5? c : null, past = t => old && (old.v.hours.find(h=>h.t===t) || (Math.floor(old.v.cur.t/36e5)*36e5===t? old.v.cur : null));
+  let high = false; const V = (k,t) => { const v = L[k](t).v; return v===undefined? null : v; };
+  const hour = t => { const q = L.quantitativePrecipitation(t), z = L.snowfallAmount(t), sky = V("skyCover",t), pop = V("probabilityOfPrecipitation",t), w10 = V("windSpeed",t), o = past(t), up = k => { if(w10==null || !o || o[k]==null || o.w10==null) return null; high = true; return Math.max(o[k], w10+o[k]-o.w10); }, dir = V("windDirection",t), ce = L.ceilingHeight(t).v, vis = V("visibility",t);
+    return Object.assign(emptyHour(t), {temp:V("temperature",t), rh:V("relativeHumidity",t), dew:V("dewpoint",t), precip:q.v>0? q.v/q.hrs : 0, noPrecip:q.v==null, pop, snow:z.v>0? z.v/z.hrs/10 : 0, code:nwsCode(L.weather(t).v, sky, pop), cloud:sky, vis:vis==null? null : vis/MI, w10, w80:up("w80"), w120:up("w120"), dir, dir10:dir, gust10:V("windGust",t)}, ce===undefined? {} : {ceil:ce==null? null : ce/FT}); };
+  const hours = Array.from({length:AHEAD+1}, (_,i)=>hour(h0+i*36e5)); if(hours[0].temp==null && hours[0].w10==null) throw new Error("no backup"); // an empty answer is no answer
+  const day = n.sun && Date.parse(n.sun.sunrise)? [0,864e5].map(d=>({rise:Date.parse(n.sun.sunrise)+d, set:Date.parse(n.sun.sunset)+d})) : [];
+  return { tz:n.tz, cur:Object.assign({}, hours[0], {t:now, live:true}), hours:hours.slice(1), sun:day, backup:{why, high:high? old.at : null} };
 }
 
 /* ---------- Data: FAA airspace (US) ---------- */
@@ -297,6 +341,7 @@ function cloudBaseNow(s){
 }
 function cloudBaseEst(s){
   if(isFog(s.code)) return {ft:0, src:"Fog at the surface", est:true};
+  if(s.ceil!==undefined) return s.ceil==null? {ft:null, src:"No cloud ceiling in the National Weather Service forecast", clear:true} : {ft:s.ceil, src:"Cloud ceiling in the National Weather Service forecast", est:true}; // backup weather only
   const amt = s.cloudLow!=null? s.cloudLow : s.cloud;
   if(amt==null) return {ft:null, src:"Cloud cover is missing", miss:["Cloud cover"]};
   if(amt < 25) return {ft:null, src:"No low cloud expected", clear:true};
@@ -310,7 +355,7 @@ function cloudBaseEst(s){
 const WORD_ICE = ["None","Possible","Likely","Severe","Extreme"];
 function evaluate(s, isNow){
   const d = drone(), st = S.set, tz = S.wx.tz, tiles = [];
-  const model = isNow? "Open-Meteo, current" : "Open-Meteo forecast";
+  const bk = S.wx.backup, model = bk? "National Weather Service forecast" : isNow? "Open-Meteo, current" : "Open-Meteo forecast", high = !bk? model : bk.high? `Open-Meteo forecast from ${fmtTime(bk.high,tz)}` : "Not in the backup weather", visSrc = bk? model : "Open-Meteo forecast";
   const add = (id,label,val,unit,sub,l,title,risk,detail,calc)=>tiles.push({id,label,val,unit,sub,l,title,risk,detail:detail||[],calc:calc||null,miss:(calc&&calc.miss)||[]});
   const pct = (v,lim)=> lim>0? v/lim : 0;
   const I = (k,v,note)=>({k, v: v==null? null : v, note:note||""}), mph = v=> v==null? null : num(v)+" mph";
@@ -321,7 +366,7 @@ function evaluate(s, isNow){
   const wa0 = windAt(s, st.alt), wa = wa0??0, windMiss = [];
   if(wa0==null) windMiss.push("Wind"); else if(s.w80==null && s.w120==null && st.alt>33) windMiss.push(`Wind above 33 ft`);
   const hasGust = s.gust10!=null || wa0!=null, ga = Math.max(s.gust10??0, wa*1.2), from = s.dir==null? "" : compass(s.dir);
-  const windInputs = [I("Wind at 33 ft", mph(s.w10), model), I("Wind at 262 ft", mph(s.w80), model), I("Wind at 394 ft", mph(s.w120), model), I(`Wind at ${st.alt} ft`, mph(wa0), "Worked out between those heights"), I("Direction", s.dir==null? null : `From the ${from} (${r0(s.dir)}°)`, "At 262 ft")];
+  const windInputs = [I("Wind at 33 ft", mph(s.w10), model), I("Wind at 262 ft", mph(s.w80), high), I("Wind at 394 ft", mph(s.w120), high), I(`Wind at ${st.alt} ft`, mph(wa0), "Worked out between those heights"), I("Direction", s.dir==null? null : `From the ${from} (${r0(s.dir)}°)`, bk? "At 33 ft" : "At 262 ft")];
   { const p = pct(wa,d.wind); const l = seal(p>=1?3 : p>=.85?2 : p>=.7?1 : 0, windMiss); const v = near(wa,[d.wind]), vt = near(wa,[d.wind]);
     const none = wa0==null || (l<0 && windMiss.length>0);
     add("wind","Wind", none? "—" : v, none? "" : "mph", wa0==null? "No wind data" : windMiss.length? "Only 33 ft wind available" : `${from? "From "+from : "Direction unknown"} at ${st.alt} ft`, l,
@@ -349,7 +394,7 @@ function evaluate(s, isNow){
   const gT = tiles[1], wT = tiles[0];
   const est2 = gT.est && !gT.ground; // the gust at height set the gust level, so it counts for the flight-height reading
   const at = {ground:{ft:33, wind:s.w10==null? null : near(s.w10,[]), gust:gT.gshow, l:gT.gl, dir:s.dir10==null? null : s.dir10, mph:s.w10, gmph:s.gust10},
-    flight:{ft:st.alt, wind:windMiss.length? null : wT.val, l:windMiss.length? -1 : est2? Math.max(wT.l, gT.l) : wT.l, dir:s.dir==null? null : s.dir, mph:windMiss.length? null : wa0, used:hasGust? gT.val : null, est:gT.est}};
+    flight:{ft:st.alt, wind:windMiss.length? null : wT.val, l:windMiss.length? -1 : est2? Math.max(wT.l, gT.l) : wT.l, dir:s.dir==null? null : s.dir, mph:windMiss.length? null : wa0, used:hasGust && !windMiss.length? gT.val : null, est:gT.est}};
   // Temperature
   { const T = s.temp; let l = 0, title = ""; const tv = near(T,[d.tmin,d.tmax]), tt = near(T,[d.tmin,d.tmax]);
     if(T==null) l = -1;
@@ -367,7 +412,7 @@ function evaluate(s, isNow){
     add("ice","Icing", gap? "Unknown" : word,"", gap? `${ic.miss[0]} missing` : clean? "No icing indicators detected" : ic.eased && ic.lv===0? "Lowered: very cold air" : s.rh==null? "Humidity missing" : `${near(s.temp,[32,33,36])}°F, ${r0(s.rh)}% humidity`, l, ["","Icing possible on the props","Icing likely on the props","Severe icing: ice builds quickly","Freezing rain or drizzle"][ic.lv],
       "Ice on the props cuts lift and adds vibration. Watch for rising power draw or a wobble, and return to the dock at the first sign.",
       [d.ice? `${d.name} has anti-ice propellers, so it is allowed one level more icing than drones without them.` : `${d.name} has no anti-ice propellers.`, "Freezing rain or freezing drizzle is always a no-fly.", "The app uses ground temperature and humidity. It has no reading at flight height, where it can be colder."],
-      {why:ic.why, checks:true, inputs:[I("Temperature", s.temp==null? null : num(s.temp)+"°F", "Ground level, "+model), I("Humidity", s.rh==null? null : num(s.rh)+"%", "Ground level, "+model), I("Dew point", s.dew==null? null : num(s.dew)+"°F", model), I("Conditions", s.code==null? null : WMO[s.code]||"Code "+s.code, model), I("Precipitation", s.noPrecip? null : precipClass(s)? ["","Light","Moderate","Heavy"][precipClass(s)] : "None", model), I("Visibility", s.vis==null? null : num(s.vis)+" mi", "Open-Meteo forecast"), I("Cloud base", cb.miss? null : cb.ft==null? "No low cloud" : r0(cb.ft).toLocaleString("en-US")+" ft", cb.src)], miss:ic.miss,
+      {why:ic.why, checks:true, inputs:[I("Temperature", s.temp==null? null : num(s.temp)+"°F", "Ground level, "+model), I("Humidity", s.rh==null? null : num(s.rh)+"%", "Ground level, "+model), I("Dew point", s.dew==null? null : num(s.dew)+"°F", model), I("Conditions", s.code==null? null : WMO[s.code]||"Code "+s.code, model), I("Precipitation", s.noPrecip? null : precipClass(s)? ["","Light","Moderate","Heavy"][precipClass(s)] : "None", model), I("Visibility", s.vis==null? null : num(s.vis)+" mi", visSrc), I("Cloud base", cb.miss? null : cb.ft==null? "No low cloud" : r0(cb.ft).toLocaleString("en-US")+" ft", cb.src)], miss:ic.miss,
        rules:ic.checks.map(c=>R(c.t, c.hit)).concat(ic.lv>0? [R(d.ice? `Anti-ice propellers: ${word} counts as “${LNAME[map[ic.lv]]}”` : `No anti-ice propellers: ${word} counts as “${LNAME[map[ic.lv]]}”`, true)] : [])}); }
   // Precipitation
   { const pi = precipClass(s), snow = isSnow(s.code), frz = isFreezingPrecip(s.code), miss = []; let l = 0;
@@ -388,7 +433,7 @@ function evaluate(s, isNow){
       v<3? `Visibility ${v!=null?near(v,[3],1):""} miles is under the 3 mile legal minimum` : `Visibility is down to ${v!=null?near(v,[3,5]):""} miles`,
       "You may lose sight of the drone and of other aircraft. Keep it close.",
       ["Part 107 requires at least 3 statute miles of visibility unless you hold a waiver."],
-      {why: v==null? "No visibility came back for this hour." : `${num(v)} miles forecast.`, inputs:[I("Visibility", v==null? null : num(v)+" mi", "Open-Meteo forecast")], miss:v==null? ["Visibility"] : [], rules: v==null? [] : [R("Do not fly under 3 miles", v<3), R("Heads up under 5 miles", v<5)]}); }
+      {why: v==null? "No visibility came back for this hour." : `${num(v)} miles forecast.`, inputs:[I("Visibility", v==null? null : num(v)+" mi", visSrc)], miss:v==null? ["Visibility"] : [], rules: v==null? [] : [R("Do not fly under 3 miles", v<3), R("Heads up under 5 miles", v<5)]}); }
   // Cloud base
   { let l = 0, title = "", val = "Clear", unit = "", sub = cb.clear? "No low cloud" : ""; let room = null;
     if(cb.miss){ l = -1; val = "Unknown"; sub = `${cb.miss[0]} missing`; }

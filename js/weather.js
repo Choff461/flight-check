@@ -11,6 +11,7 @@ const oneScreen = matchMedia("(min-width:1200px) and (min-height:720px)");   // 
 
 /* The next stretch of forecast the existing assessment calls good, with nothing missing. */
 function improveAt(from){ for(let i=from;i<LV.length;i++) if(LV[i].l<2 && !LV[i].gap) return i; return -1; }
+const WHY = {limit:"The main source has reached its daily limit.", down:"The main source isn't answering."};
 const lastHour = () => { const t = S.wx.hours[S.wx.hours.length-1].t; return `${fmtDay(t,S.wx.tz)} ${hourName(t,S.wx.tz)}`; };
 function windowAfter(from, badNow){
   const H = S.wx.hours, tz = S.wx.tz, good = i => LV[i].l<2 && !LV[i].gap;
@@ -55,6 +56,7 @@ function draw(full){
   const vd = $("verdict"); vd.dataset.l = state;
   vd.innerHTML = `<div class="dec-h">${ic(wait? "load" : LICON[state], wait? "spin" : "")}<div><h2>${title}</h2><p>${esc(sub)}</p></div></div>
     ${age>STALE_MIN? `<p class="oldwx">${ic("warn")}<span>This weather is ${age<120? r0(age)+" minutes" : r0(age/60)+" hours"} old. Check the internet connection.</span></p>` : ""}
+    ${S.wx.backup? `<p class="oldwx">${ic("cloud")}<span>Backup weather from the National Weather Service. ${WHY[S.wx.backup.why]}</span></p>` : ""}
     <div class="reads">${read(lead)}${mate? read(mate) : ""}</div>
     ${items.length? `<ul class="why">${items.join("")}</ul>` : ""}
     ${ev.tip? `<p class="note">${ev.tip}</p>` : ""}
@@ -77,7 +79,7 @@ function draw(full){
   const mins = (Date.now()-S.loadedAt)/60e3, u = $("upd"), old = mins>STALE_MIN; u.classList.toggle("stale", old); u.textContent = `Updated ${fmtTime(S.loadedAt)}${old? `, ${r0(mins)} min old` : ""}`;
   $("locName").textContent = S.loc.name || `${S.loc.lat.toFixed(3)}, ${S.loc.lon.toFixed(3)}`;
   const A = ev.air;
-  $("foot").innerHTML = `<nav><button class="btn2" id="airBtn" data-l="${A.val==="…"? "" : A.l}">${ic(A.l===0? "ok" : "air")}Airspace: ${esc(A.val==="…"? "checking" : A.val.charAt(0).toLowerCase()+A.val.slice(1))}</button>${S.air && !S.air.tfr.ok? `<a class="btn2" href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">Check TFRs</a>` : ""}<a class="btn2" href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">Check NOTAMs</a></nav>Weather: Open-Meteo, National Weather Service. Airspace: FAA${S.air && S.air.tfr.ok? `, TFRs as of ${tfrWhen(S.air.tfr.at)}` : ""}.<br>A planning aid. The pilot in command makes the final call.`;
+  $("foot").innerHTML = `<nav><button class="btn2" id="airBtn" data-l="${A.val==="…"? "" : A.l}">${ic(A.l===0? "ok" : "air")}Airspace: ${esc(A.val==="…"? "checking" : A.val.charAt(0).toLowerCase()+A.val.slice(1))}</button>${S.air && !S.air.tfr.ok? `<a class="btn2" href="https://tfr.faa.gov/tfr3/?page=list" target="_blank" rel="noopener">Check TFRs</a>` : ""}<a class="btn2" href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">Check NOTAMs</a></nav>Weather: ${S.wx.backup? "" : "Open-Meteo, "}National Weather Service. Airspace: FAA${S.air && S.air.tfr.ok? `, TFRs as of ${tfrWhen(S.air.tfr.at)}` : ""}.<br>A planning aid. The pilot in command makes the final call.`;
   fitScreen();
 }
 
@@ -185,15 +187,21 @@ $("saveBtn").addEventListener("click", ()=>{ if(!S.loc) return; const n = S.loc.
 
 /* ---------- Loading ---------- */
 let loadSeq = 0;
-function refreshRing(){ const L = S.loc; if(!L) return; fetchRing(L.lat, L.lon, S.set.hold, S.set.disc).then(r=>{ if(S.loc===L){ S.ring = r; render(); } }).catch(()=>{}); }
+function refreshRing(){ const L = S.loc; if(!L) return; getRing(L.lat, L.lon, S.set.hold, S.set.disc).then(r=>{ if(S.loc===L){ S.ring = r.v; S.ringAt = r.at; render(); } }).catch(()=>{ if(S.loc===L){ S.ring = null; render(); } }); }
 async function loadAll(fresh){
   const L = S.loc; if(!L) return; const seq = ++loadSeq;
-  if(fresh){ endCompare(true); S.wx = S.ring = S.nws = S.air = null; verdictWait("Checking…","Loading live conditions","load"); $("grid").innerHTML = ""; $("locName").textContent = L.name || "Locating…"; }
+  if(fresh){ omWait = 0; endCompare(true); S.wx = S.ring = S.nws = S.air = null; verdictWait("Checking…","Loading live conditions","load"); $("grid").innerHTML = ""; $("locName").textContent = L.name || "Locating…"; }
   const live = ()=> seq===loadSeq && S.loc===L; S.busy = true;
-  fetchWeather(L.lat, L.lon).then(w=>{ if(!live()) return; keepHours(w); S.loadedAt = Date.now(); render(); })
-    .catch(()=>{ if(!live()) return; if(!S.wx) verdictWait("No connection","Couldn't load live weather.","gap"); else { toast("Couldn't refresh. Showing the last update."); render(); } });
-  const a = fetchRing(L.lat, L.lon, S.set.hold, S.set.disc).then(r=>{ if(live()){ S.ring = r; render(); } }).catch(()=>{});
-  const b = fetchNWS(L.lat, L.lon).then(n=>{ if(live()){ S.nws = n; render(); } return n; }).catch(()=>null);
+  const b0 = fetchNWS(L.lat, L.lon), old = () => !S.wx || Date.now()-S.loadedAt>STALE_MIN*6e4;
+  getWeather(L.lat, L.lon).then(w=>{ if(!live()) return; keepHours(w.v); S.loadedAt = w.at; render(); })
+    .catch(async e=>{ const why = e.message==="HTTP 429"? "limit" : "down";
+      // The last update stands for its first half hour. After that, or with none, the National Weather Service takes over until the main source answers again.
+      if(live() && (old() || S.wx.backup)) try{ const w = await fetchBackup(L.lat, L.lon, await b0, why); if(live()){ keepHours(w); S.loadedAt = Date.now(); render(); } return; }catch(_){}
+      if(!live()) return; if(S.wx){ toast("Couldn't refresh. Showing the last update."); return render(); }
+      if(navigator.onLine===false) verdictWait("No connection","This device is offline.","gap"); else verdictWait("Weather isn't loading", (why==="limit"? "The weather source has reached its daily limit" : "The weather source isn't answering")+", and the backup didn't load.","gap"); });
+  // A storm scan that can't be renewed stops counting after half an hour, so an old one can't read as clear
+  const a = getRing(L.lat, L.lon, S.set.hold, S.set.disc).then(r=>{ if(live()){ S.ring = r.v; S.ringAt = r.at; render(); } }).catch(()=>{ if(live() && S.ring && Date.now()-S.ringAt>STALE_MIN*6e4){ S.ring = null; render(); } });
+  const b = b0.then(n=>{ if(live()){ S.nws = n; render(); } return n; }).catch(()=>null);
   Promise.all([a,b]).then(()=>{ if(live()){ S.busy = false; render(); } });
   b.then(n=>live()? fetchAirspace(L.lat, L.lon, n&&n.state) : null).then(x=>{ if(live() && x){ S.air = x; render(); if(x.checked<x.total) setTimeout(()=>{ if(live()) fetchAirspace(L.lat, L.lon, x.state).then(y=>{ if(live()){ S.air = y; render(); } }).catch(()=>{}); }, 75e3); } }).catch(()=>{ if(live()){ S.air = {items:[], checked:0, total:8, groups:[["No-fly zones and restricted areas",false],["Controlled airspace",false],["Stadiums",false],["Temporary flight restrictions",false]], tfr:{ok:false}, airports:[]}; render(); } });
   // Left open all day, these would otherwise be read once and never again
@@ -209,4 +217,4 @@ let touched = Date.now(); for(const k of ["pointerdown","pointermove","keydown",
 const idle = () => Date.now()-touched > IDLE_MIN*60e3;
 setInterval(()=>{ if(!oneScreen.matches || $("pgWx").hidden || !S.wx || !idle()) return; closeSheets(); if(CMP || S.sel!=null){ endCompare(true); S.sel = null; render(false); } }, 15e3);
 setInterval(()=>{ if(document.visibilityState==="visible" && idle()) checkUpdate(); }, 30*60e3);
-document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && S.loadedAt && Date.now()-S.loadedAt>3*60e3) loadAll(false); });
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && (!S.wx || Date.now()-S.loadedAt>3*60e3)) loadAll(false); });
